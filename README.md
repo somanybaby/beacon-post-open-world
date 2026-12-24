@@ -1,8 +1,8 @@
 # Beacon Post — 灯塔信使
 
-![make.fun bounty](https://make.fun/badge/best-open-world-game-20261224-0000.svg)
-![rank](https://make.fun/badge/best-open-world-game-20261224-0000/somanybaby/beacon-post-open-world/rank.svg)
-![reward](https://make.fun/badge/best-open-world-game-20261224-0000/somanybaby/beacon-post-open-world/reward.svg)
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/somanybaby/beacon-post-open-world/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/somanybaby/beacon-post-open-world/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
 An original open world game in plain JavaScript and Canvas 2D — no libraries,
 no assets, no network. You are the island messenger: cross one big island
