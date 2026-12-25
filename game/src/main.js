@@ -6,7 +6,7 @@
 
 import { Camera, clampCameraToWorld } from './camera-follow.js';
 import { paintTerrain } from './terrain-paint.js';
-import { BEACONS, VILLAGES, SET_PIECES, SIGNPOSTS, drawBeacon, drawSetPiece, drawVillage, drawSignpost, drawBirds } from './landmarks.js';
+import { BEACONS, VILLAGES, SET_PIECES, SIGNPOSTS, BOATS, SHEEP, drawBeacon, drawSetPiece, drawVillage, drawSignpost, drawBirds, drawBoat, drawSheep, drawStoneCircle } from './landmarks.js';
 import { createPlayer, moveOnFoot, drawPlayer } from './player-on-foot.js';
 import { createCart, moveCart, nearCart, drawCart } from './sail-cart.js';
 import { createQuest, lightBeacon, nearBeacon } from './quests-beacons.js';
@@ -152,6 +152,9 @@ function draw(now) {
   for (const pc of SET_PIECES) tall.push({ y: pc.y, fn: () => drawSetPiece(ctx, cam, pc, now / 1000) });
   for (const b of BEACONS) tall.push({ y: b.y, fn: () => drawBeacon(ctx, cam, b, state.quest.lit[b.id], now / 1000) });
   for (const sg of SIGNPOSTS) tall.push({ y: sg.y, fn: () => drawSignpost(ctx, cam, sg) });
+  for (const bt of BOATS) tall.push({ y: bt.y, fn: () => drawBoat(ctx, cam, bt, now / 1000) });
+  for (const sh of SHEEP) tall.push({ y: sh.y, fn: () => drawSheep(ctx, cam, sh, now / 1000) });
+  tall.push({ y: 2640, fn: () => drawStoneCircle(ctx, cam, now / 1000) });
   tall.push({ y: state.cart.y + 6, fn: () => drawCart(ctx, cam, state.cart, state.player.mode === 'cart', now / 1000) });
   if (state.player.mode === 'foot') tall.push({ y: state.player.y + 4, fn: () => drawPlayer(ctx, cam, state.player) });
   tall.sort((a, b2) => a.y - b2.y);

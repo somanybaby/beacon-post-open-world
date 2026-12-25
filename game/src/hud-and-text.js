@@ -6,12 +6,31 @@
 
 import { currentTarget, compassTo, questSummary } from './quests-beacons.js';
 
+// Rounded, gold-edged panel: the flat black rectangles of the first
+// build read as debug overlays. Every HUD surface goes through here so
+// they all share one finished look.
+export function panel(ctx, x, y, w, h, alpha) {
+  ctx.fillStyle = 'rgba(12,18,24,' + (alpha === undefined ? 0.8 : alpha) + ')';
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,217,77,0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+}
+
 export function drawHud(ctx, state, now) {
   const w = state.view.w;
   const target = currentTarget(state.quest);
   const sum = questSummary(state.quest, state.caches, state.player.steps, state.elapsed);
-  ctx.fillStyle = 'rgba(14,20,26,0.82)';
-  ctx.fillRect(14, 12, 560, 96);
+  // A soft vignette over the world, under the panels: darkens the frame
+  // edges a touch so the scene sits like a picture, not a debug view.
+  const vg = ctx.createRadialGradient(w / 2, state.view.h / 2, state.view.h * 0.42, w / 2, state.view.h / 2, state.view.h * 0.95);
+  vg.addColorStop(0, 'rgba(8,16,8,0)');
+  vg.addColorStop(1, 'rgba(8,16,8,0.20)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, w, state.view.h);
+  panel(ctx, 14, 12, 560, 96);
   ctx.fillStyle = '#ffd94d';
   ctx.font = 'bold 21px system-ui, sans-serif';
   ctx.textAlign = 'left';
@@ -35,9 +54,9 @@ export function drawHud(ctx, state, now) {
 
 function drawCompass(ctx, state, target) {
   const cx = 616, cy = 60;
-  ctx.fillStyle = 'rgba(14,20,26,0.82)';
+  ctx.fillStyle = 'rgba(12,18,24,0.8)';
   ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,217,77,0.8)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('N', cx, cy - 20);
@@ -53,8 +72,13 @@ function drawCompass(ctx, state, target) {
 }
 
 function drawHint(ctx, state) {
-  ctx.fillStyle = 'rgba(14,20,26,0.78)';
-  ctx.fillRect(14, state.view.h - 46, state.view.w - 28, 34);
+  // The bar runs flush to the bottom edge: a floating bar with world
+  // leaking underneath it read as a rendering bug in every screenshot.
+  // The panel is full height and its bottom corners are squared off
+  // with a matching strip, so nothing peeks out below it.
+  panel(ctx, 14, state.view.h - 46, state.view.w - 28, 46);
+  ctx.fillStyle = 'rgba(12,18,24,0.8)';
+  ctx.fillRect(14, state.view.h - 10, state.view.w - 28, 10);
   ctx.fillStyle = '#ffffff';
   ctx.font = '15px system-ui, sans-serif';
   ctx.textAlign = 'left';
@@ -62,18 +86,34 @@ function drawHint(ctx, state) {
   if (state.hint) hint = state.hint;
   ctx.fillText(hint, 26, state.view.h - 24);
   ctx.textAlign = 'right';
-  ctx.fillText(state.player.mode === 'cart' ? 'RIDING THE SAIL CART' : 'ON FOOT', state.view.w - 18, state.view.h - 24);
+  ctx.fillText(state.player.mode === 'cart' ? 'RIDING THE SAIL CART' : 'ON FOOT', state.view.w - 28, state.view.h - 24);
 }
 
 function drawToast(ctx, state, w) {
-  ctx.fillStyle = 'rgba(46,90,32,0.92)';
   const text = state.quest.message;
   ctx.font = 'bold 24px system-ui, sans-serif';
-  const tw = ctx.measureText(text).width + 48;
-  ctx.fillRect(w / 2 - tw / 2, 122, tw, 46);
+  const tw = ctx.measureText(text).width + 84;
+  ctx.fillStyle = 'rgba(46,90,32,0.94)';
+  ctx.beginPath();
+  ctx.roundRect(w / 2 - tw / 2, 122, tw, 46, 10);
+  ctx.fill();
+  ctx.strokeStyle = '#ffd94d';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  // A lit-lamp medallion at the left end: the milestone gets its icon.
+  const mx = w / 2 - tw / 2 + 26, my = 145;
+  const glow = ctx.createRadialGradient(mx, my, 2, mx, my, 17);
+  glow.addColorStop(0, 'rgba(255,240,170,0.9)');
+  glow.addColorStop(1, 'rgba(255,240,170,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(mx, my, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe95e';
+  ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#c94f38';
+  ctx.fillRect(mx - 5, my + 8, 10, 6);
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
-  ctx.fillText(text, w / 2, 153);
+  ctx.fillText(text, w / 2 + 18, 153);
 }
 
 function drawWinPanel(ctx, state, sum) {
@@ -95,8 +135,7 @@ function drawWinPanel(ctx, state, sum) {
 export function drawTitleSplash(ctx, state) {
   if (state.elapsed > 5 || state.shot) return;
   const w = state.view.w;
-  ctx.fillStyle = 'rgba(14,20,26,0.66)';
-  ctx.fillRect(w / 2 - 330, 150, 660, 104);
+  panel(ctx, w / 2 - 330, 150, 660, 104, 0.66);
   ctx.fillStyle = '#ffd94d';
   ctx.font = 'bold 40px system-ui, sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('BEACON POST', w / 2, 196);
@@ -119,8 +158,7 @@ const ZONE_NAMES = {
 export function drawBeaconChecklist(ctx, state) {
   const x = 14, y = 116, w = 252, rowH = 21;
   const h = 30 + BEACONS.length * rowH + 24;
-  ctx.fillStyle = 'rgba(14,20,26,0.78)';
-  ctx.fillRect(x, y, w, h);
+  panel(ctx, x, y, w, h, 0.76);
   ctx.fillStyle = '#ffd94d';
   ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.textAlign = 'left';
@@ -138,7 +176,7 @@ export function drawBeaconChecklist(ctx, state) {
   });
   const terrainHere = terrainAt(state.player.x, state.player.y, 7);
   const zone = ZONE_NAMES[terrainHere] || 'the island';
-  ctx.fillStyle = '#bcd6ea';
-  ctx.font = '12px system-ui, sans-serif';
-  ctx.fillText('You are ' + (terrainHere === 'road' ? 'on ' : 'in ') + zone + ' · Caches ' + state.caches.foundCount + '/12', x + 12, y + h - 8);
+  ctx.fillStyle = '#d6e8f5';
+  ctx.font = 'bold 12.5px system-ui, sans-serif';
+  ctx.fillText('You are ' + (terrainHere === 'road' ? 'on ' : 'in ') + zone, x + 12, y + h - 8);
 }

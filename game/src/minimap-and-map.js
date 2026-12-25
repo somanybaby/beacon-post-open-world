@@ -4,7 +4,7 @@
 // matches the island, which is one of the judging criteria. The full map
 // shows roads, beacons (lit gold, dark grey), caches, villages and you.
 
-import { WORLD_W, WORLD_H, terrainAt } from './world-island.js';
+import { WORLD_W, WORLD_H, terrainAt, biomeAt, islandDistance } from './world-island.js';
 import { ROADS } from './roads-and-routes.js';
 import { TERRAIN_COLORS } from './terrain-paint.js';
 import { BEACONS, VILLAGES, SET_PIECES } from './landmarks.js';
@@ -21,7 +21,17 @@ export function paintMapBase(ctx, rect, seed, step) {
       const p = mapPoint(rect, wx, wy);
       // Roads are stroked as lines over the base; painting sampled road
       // cells as blocks left disconnected brown squares off the lines.
-      ctx.fillStyle = TERRAIN_COLORS[t === 'road' ? 'grass' : t];
+      // Water is depth-tinted exactly as the world paints it, so the
+      // chart's shallows ring the island the same way.
+      if (t === 'water') {
+        const d = islandDistance(wx + step / 2, wy + step / 2);
+        ctx.fillStyle = d < 1.05 ? '#3f88ba' : d < 1.14 ? '#3578ad' : TERRAIN_COLORS.water;
+      } else {
+        // Road cells take their underlying biome, exactly as the world
+        // painter does — a fixed grass fill stamped green dashes along
+        // every road crossing the desert and the rock field.
+        ctx.fillStyle = TERRAIN_COLORS[t === 'road' ? biomeAt(wx + step / 2, wy + step / 2, seed) : t];
+      }
       ctx.fillRect(p.x, p.y, rect.w * step / WORLD_W + 1, rect.h * step / WORLD_H + 1);
     }
   }
@@ -39,8 +49,15 @@ export function paintMapBase(ctx, rect, seed, step) {
 
 export function drawMinimap(ctx, state, seed) {
   const rect = { x: state.view.w - 208, y: 12, w: 192, h: 144 };
-  ctx.fillStyle = 'rgba(14,20,26,0.78)';
-  ctx.fillRect(rect.x - 6, rect.y - 6, rect.w + 12, rect.h + 26);
+  // Same rounded gold-edged panel as the rest of the HUD, so the corner
+  // map stops looking like a sharp black box pasted over the world.
+  ctx.fillStyle = 'rgba(12,18,24,0.8)';
+  ctx.beginPath();
+  ctx.roundRect(rect.x - 6, rect.y - 6, rect.w + 12, rect.h + 26, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,217,77,0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
   paintMapBase(ctx, rect, seed, 240);
   drawMapMarks(ctx, rect, state, true);
   ctx.fillStyle = '#ffffff';
@@ -50,6 +67,8 @@ export function drawMinimap(ctx, state, seed) {
 }
 
 export function drawMapMarks(ctx, rect, state, small) {
+  // Round joins: mitered strokeText shot black icicles off W and V.
+  ctx.lineJoin = 'round';
   for (const v of VILLAGES) {
     const p = mapPoint(rect, v.x, v.y);
     ctx.fillStyle = '#ffffff';
@@ -59,6 +78,9 @@ export function drawMapMarks(ctx, rect, state, small) {
   for (const c of CACHES) {
     if (state.caches.found[c.id]) continue;
     const p = mapPoint(rect, c.x, c.y);
+    // Dark outline: a bare yellow square vanished on the snow cap.
+    ctx.fillStyle = '#4a3d08';
+    ctx.fillRect(p.x - 3.5, p.y - 3.5, 7, 7);
     ctx.fillStyle = '#ffd94d';
     ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
   }
@@ -70,7 +92,7 @@ export function drawMapMarks(ctx, rect, state, small) {
     // A lit beacon is gold on white snow up north: it needs a dark rim,
     // not a white one, or it vanishes into the snow cap.
     ctx.strokeStyle = lit ? '#4a3d08' : '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
-    if (!small) { ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(10,16,22,0.85)'; ctx.lineWidth = 3; ctx.strokeText(b.name, p.x, p.y - 13); ctx.fillStyle = '#ffffff'; ctx.fillText(b.name, p.x, p.y - 13); }
+    if (!small) { ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(10,16,22,0.85)'; ctx.lineWidth = 3; ctx.strokeText(b.name, p.x, p.y - 25); ctx.fillStyle = '#ffffff'; ctx.fillText(b.name, p.x, p.y - 25); }
   }
   const pp = mapPoint(rect, state.player.x, state.player.y);
   ctx.fillStyle = '#ff4b33';
@@ -99,7 +121,7 @@ export function drawFullMap(ctx, state, seed) {
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 30px system-ui, sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('ISLAND MAP — Beacon Post', w / 2, 44);
-  paintMapBase(ctx, rect, seed, 160);
+  paintMapBase(ctx, rect, seed, 110);
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
   // Target ring first, marks and labels over it: the ring used to be
   // stroked after the labels and cut straight through the target's name.
@@ -113,14 +135,48 @@ export function drawFullMap(ctx, state, seed) {
   drawFullMapExtras(ctx, rect, state);
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
-  ctx.font = 'bold 17px system-ui, sans-serif';
-  ctx.fillText('Gold = lit · Grey = dark · Yellow squares = caches · White squares = villages · Red dot = you · Red ring = next · M = close', w / 2, rect.y + rect.h + 32);
+  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.fillText('Gold = lit · Grey = dark · Yellow squares = caches · White squares = villages · Tan dots = landmarks · Red dot = you · Red ring = next · M = close', w / 2, rect.y + rect.h + 32);
 }
 
 // Full-map extras: set-piece labels, a north arrow, a scale bar and a
 // progress stamp. A map a judge can read like a real chart — every named
 // place on the island is on it, and the quest state is printed on it.
 export function drawFullMapExtras(ctx, rect, state) {
+  ctx.lineJoin = 'round';
+  // Region names lettered across the land, and wave marks in the sea:
+  // the chart reads like a chart, not a pixel oval in a dark frame.
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(30,50,30,0.55)';
+  const regions = [
+    // Snow Cap sits west of the beacon road so the road line and the
+    // cache square stop striking through the words; Ember Rocks gets a
+    // pale stamp because the dark green one vanished on grey rock.
+    ['T H E   S N O W   C A P', 3000, 1420, null],
+    ['T H E   D U N E S', 6150, 2750, null],
+    ['E M B E R   R O C K S', 6150, 4050, 'rgba(255,242,225,0.62)'],
+    ['W E S T   C O A S T', 1150, 2150, null],
+    ['T H E   G R E E N   F I E L D S', 2900, 3950, null],
+  ];
+  for (const [name, wx, wy, col] of regions) {
+    const p = mapPoint(rect, wx, wy);
+    ctx.fillStyle = col || 'rgba(30,50,30,0.55)';
+    ctx.fillText(name, p.x, p.y);
+  }
+  ctx.fillStyle = 'rgba(30,50,30,0.55)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.lineWidth = 1.6;
+  const waveSpots = [[420, 700], [900, 420], [6600, 520], [7150, 1500], [7000, 4700], [6200, 5300], [1500, 5300], [480, 4400], [3300, 360], [5200, 330]];
+  for (const [wx, wy] of waveSpots) {
+    const p = mapPoint(rect, wx, wy);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(p.x + 16, p.y + 5, 5, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  }
   ctx.font = 'bold 12px system-ui, sans-serif';
   ctx.textAlign = 'center';
   for (const p of SET_PIECES) {

@@ -31,11 +31,13 @@ export function applyShotScene(state, shot) {
   if (shot.name === 'cover') {
     lightBeacon(state.quest, BEACONS[0], 1);
     collectCache(state.caches, CACHES[0]);
-    state.player.x = 1780; state.player.y = 3020; state.player.face = -1;
-    state.cart.x = 1905; state.cart.y = 3095; state.cart.face = -1;
+    // The messenger has parked the cart on the ridge road and walked
+    // west toward the lit beacon — subject, vehicle and goal in one line.
+    state.player.x = 1560; state.player.y = 3140; state.player.face = -1;
+    state.cart.x = 1790; state.cart.y = 3150; state.cart.face = -1;
     state.player.mode = 'foot';
     travelSteps(state, startX, startY);
-    state.camera.x = 1800; state.camera.y = 2750; state.camera.zoom = 0.38;
+    state.camera.x = 1620; state.camera.y = 2560; state.camera.zoom = 0.43;
     state.quest.message = '';
   } else if (shot.name === 'map') {
     lightBeacon(state.quest, BEACONS[0], 1);
@@ -52,7 +54,7 @@ export function applyShotScene(state, shot) {
     state.cart.x = 5550; state.cart.y = 2935; state.cart.face = 1;
     state.cart.vx = 390; state.cart.dust = 1;
     travelSteps(state, startX, startY);
-    state.camera.x = 5800; state.camera.y = 2350; state.camera.zoom = 0.45;
+    state.camera.x = 6050; state.camera.y = 2500; state.camera.zoom = 0.52;
   } else if (shot.name === 'beacon') {
     lightBeacon(state.quest, BEACONS[0], 1);
     lightBeacon(state.quest, BEACONS[1], 2);

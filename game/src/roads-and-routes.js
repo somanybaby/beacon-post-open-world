@@ -58,7 +58,7 @@ export function drawRoads(ctx, cam) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const pass of [{ w: 58, c: '#8a6b42' }, { w: 46, c: '#b08d57' }, { w: 6, c: '#c9a86a' }]) {
+  for (const pass of [{ w: 58, c: '#8a6b42' }, { w: 46, c: '#b08d57' }]) {
     ctx.strokeStyle = pass.c;
     ctx.lineWidth = pass.w * cam.zoom;
     ctx.beginPath();
@@ -70,5 +70,85 @@ export function drawRoads(ctx, cam) {
     }
     ctx.stroke();
   }
+  // Wheel ruts and a worn centre line: two darker tracks with a dashed
+  // pale middle, so the road surface has grain instead of flat paint.
+  ctx.strokeStyle = 'rgba(122,90,50,0.55)';
+  ctx.lineWidth = 3 * cam.zoom;
+  for (const off of [-11, 11]) {
+    ctx.beginPath();
+    for (const line of ROADS) {
+      for (let i = 0; i + 1 < line.length; i++) {
+        const [ax, ay] = line[i], [bx, by] = line[i + 1];
+        const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+        const ox = -dy / len * off, oy = dx / len * off;
+        const s1 = cam.toScreen(ax + ox, ay + oy), s2 = cam.toScreen(bx + ox, by + oy);
+        ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y);
+      }
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,240,200,0.4)';
+  ctx.lineWidth = 2.4 * cam.zoom;
+  ctx.setLineDash([16 * cam.zoom, 30 * cam.zoom]);
+  ctx.beginPath();
+  for (const line of ROADS) {
+    line.forEach((p, i) => {
+      const s = cam.toScreen(p[0], p[1]);
+      if (i === 0) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y);
+    });
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
   ctx.restore();
+}
+
+// Road furniture, placed by walking each polyline at a fixed stride:
+// edge stones most strides, a lamp post every third. The roads stop
+// being bare ribbons — they read as kept routes across the island, and
+// the lamps give the eye a rhythm to follow toward the next beacon.
+export function drawRoadDressing(ctx, cam) {
+  const view = cam.viewRect();
+  const z = cam.zoom;
+  ctx.textAlign = 'center';
+  ROADS.forEach((line, ri) => {
+    let carry = (ri * 170) % 430;
+    let step = ri;
+    for (let i = 0; i + 1 < line.length; i++) {
+      const ax = line[i][0], ay = line[i][1], bx = line[i + 1][0], by = line[i + 1][1];
+      const dx = bx - ax, dy = by - ay;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      for (let d = 430 - carry; d < len; d += 430) {
+        step++;
+        const side = step % 2 ? 1 : -1;
+        const px = ax + ux * d - uy * 54 * side;
+        const py = ay + uy * d + ux * 54 * side;
+        if (px < view.x - 90 || px > view.x + view.w + 90 || py < view.y - 120 || py > view.y + view.h + 60) continue;
+        const s = cam.toScreen(px, py);
+        ctx.fillStyle = 'rgba(20,30,16,0.25)';
+        ctx.beginPath(); ctx.ellipse(s.x, s.y, 10 * z, 3.4 * z, 0, 0, Math.PI * 2); ctx.fill();
+        if (step % 3 === 0) {
+          // Lamp post: pole, cap, and a warm pool of light.
+          const glow = ctx.createRadialGradient(s.x, s.y - 44 * z, 2 * z, s.x, s.y - 44 * z, 30 * z);
+          glow.addColorStop(0, 'rgba(255,214,110,0.5)');
+          glow.addColorStop(1, 'rgba(255,214,110,0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(s.x, s.y - 44 * z, 30 * z, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#6b5138';
+          ctx.fillRect(s.x - 2.8 * z, s.y - 46 * z, 5.6 * z, 46 * z);
+          ctx.fillStyle = '#4a3a28';
+          ctx.fillRect(s.x - 7 * z, s.y - 56 * z, 14 * z, 5 * z);
+          ctx.fillStyle = '#ffe9a0';
+          ctx.beginPath(); ctx.arc(s.x, s.y - 45 * z, 5.5 * z, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // A pair of edge stones, one weathered lighter.
+          ctx.fillStyle = '#8d8578';
+          ctx.beginPath(); ctx.ellipse(s.x - 6 * z, s.y - 3 * z, 7 * z, 5 * z, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#a39a8a';
+          ctx.beginPath(); ctx.ellipse(s.x + 6 * z, s.y - 2 * z, 5.5 * z, 4 * z, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      carry = (carry + len) % 430;
+    }
+  });
 }

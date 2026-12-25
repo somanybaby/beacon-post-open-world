@@ -39,7 +39,13 @@ export function stepBody(body, dt, seed) {
 export function drawPlayer(ctx, cam, player) {
   const s = cam.toScreen(player.x, player.y);
   const z = cam.zoom;
+  ctx.textAlign = 'center';
   const bob = Math.sin(player.walkPhase) * 3 * z;
+  // A gold ground ring under the messenger: at wide zoom the small
+  // sprite vanished into dark pine canopy without it.
+  ctx.strokeStyle = 'rgba(255,217,77,0.85)';
+  ctx.lineWidth = Math.max(1.4, 2.4 * z);
+  ctx.beginPath(); ctx.ellipse(s.x, s.y + 1 * z, 17 * z, 6 * z, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = 'rgba(20,30,16,0.3)';
   ctx.beginPath(); ctx.ellipse(s.x, s.y, 15 * z, 5 * z, 0, 0, Math.PI * 2); ctx.fill();
   // Legs, coat, head, and the red messenger satchel.
@@ -55,9 +61,22 @@ export function drawPlayer(ctx, cam, player) {
   ctx.fillRect(s.x - 10 * z, s.y - 36 * z + bob, 20 * z, 22 * z);
   ctx.fillStyle = '#d84b35';
   ctx.fillRect(s.x + (player.face > 0 ? 2 : -15) * z, s.y - 28 * z + bob, 13 * z, 12 * z);
+  ctx.fillStyle = '#a83a28';
+  ctx.fillRect(s.x + (player.face > 0 ? 2 : -15) * z, s.y - 28 * z + bob, 13 * z, 4 * z); // satchel flap
   ctx.fillStyle = '#f2c79b';
   ctx.beginPath(); ctx.arc(s.x, s.y - 44 * z + bob, 8.5 * z, 0, Math.PI * 2); ctx.fill();
+  // Red scarf with a tail streaming behind the walk.
+  ctx.fillStyle = '#d84b35';
+  ctx.fillRect(s.x - 8 * z, s.y - 39 * z + bob, 16 * z, 5 * z);
+  const tailWave = Math.sin(player.walkPhase * 2) * 2 * z;
+  ctx.beginPath();
+  ctx.moveTo(s.x - player.face * 6 * z, s.y - 37 * z + bob);
+  ctx.lineTo(s.x - player.face * 19 * z, s.y - 30 * z + bob + tailWave);
+  ctx.lineTo(s.x - player.face * 6 * z, s.y - 31 * z + bob);
+  ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#e8b13a';
   ctx.fillRect(s.x - 10 * z, s.y - 54 * z + bob, 20 * z, 6 * z);
   ctx.fillRect(s.x - 4 * z, s.y - 60 * z + bob, 12 * z, 7 * z);
+  ctx.fillStyle = '#c94f38';
+  ctx.fillRect(s.x - 4 * z, s.y - 55 * z + bob, 12 * z, 3 * z); // hat band
 }

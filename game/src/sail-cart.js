@@ -31,6 +31,7 @@ export function nearCart(player, cart, range) {
 export function drawCart(ctx, cam, cart, withDriver, time) {
   const s = cam.toScreen(cart.x, cart.y);
   const z = cam.zoom;
+  ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(20,30,16,0.3)';
   ctx.beginPath(); ctx.ellipse(s.x, s.y + 4 * z, 36 * z, 9 * z, 0, 0, Math.PI * 2); ctx.fill();
   if (cart.dust > 0.1) {
@@ -55,15 +56,62 @@ export function drawCart(ctx, cam, cart, withDriver, time) {
   ctx.fillStyle = '#d84b35';
   ctx.beginPath();
   ctx.moveTo(s.x + 3 * z, s.y - 90 * z); ctx.lineTo(s.x + 20 * cart.face * z, s.y - 78 * z); ctx.lineTo(s.x + 3 * z, s.y - 66 * z); ctx.closePath(); ctx.fill();
-  // Hull and two spoked wheels.
+  // The messenger's sun emblem painted on the sail, and a pennant at the
+  // masthead streaming with the cart's facing.
+  ctx.fillStyle = '#e8a13a';
+  ctx.beginPath(); ctx.arc(s.x + 13 * cart.face * z, s.y - 34 * z, 7.5 * z, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#e8a13a';
+  ctx.lineWidth = 2.2 * z;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    ctx.moveTo(s.x + 13 * cart.face * z + Math.cos(a) * 9.5 * z, s.y - 34 * z + Math.sin(a) * 9.5 * z);
+    ctx.lineTo(s.x + 13 * cart.face * z + Math.cos(a) * 13 * z, s.y - 34 * z + Math.sin(a) * 13 * z);
+  }
+  ctx.stroke();
+  const flutter = Math.sin(time * 6) * 2.4 * z;
+  ctx.fillStyle = '#d84b35';
+  ctx.beginPath();
+  ctx.moveTo(s.x, s.y - 92 * z);
+  ctx.lineTo(s.x - 22 * cart.face * z, s.y - 87 * z + flutter);
+  ctx.lineTo(s.x, s.y - 81 * z);
+  ctx.closePath(); ctx.fill();
+  // Hull with plank lines, a mail crate and a stern lantern.
   ctx.fillStyle = '#8a5a30';
   ctx.fillRect(s.x - 34 * z, s.y - 16 * z, 68 * z, 13 * z);
   ctx.fillStyle = '#6b4222';
   ctx.fillRect(s.x - 34 * z, s.y - 5 * z, 68 * z, 5 * z);
+  ctx.strokeStyle = 'rgba(74,50,32,0.6)';
+  ctx.lineWidth = 1.6 * z;
+  ctx.beginPath();
+  ctx.moveTo(s.x - 34 * z, s.y - 10 * z); ctx.lineTo(s.x + 34 * z, s.y - 10 * z);
+  ctx.stroke();
+  ctx.fillStyle = '#9c6b30';
+  ctx.fillRect(s.x - 30 * cart.face * z - 8 * z, s.y - 28 * z, 16 * z, 12 * z);
+  ctx.strokeStyle = '#6b4222';
+  ctx.strokeRect(s.x - 30 * cart.face * z - 8 * z, s.y - 28 * z, 16 * z, 12 * z);
+  const lampX = s.x - 36 * cart.face * z;
+  const lampGlow = ctx.createRadialGradient(lampX, s.y - 24 * z, 2 * z, lampX, s.y - 24 * z, 18 * z);
+  lampGlow.addColorStop(0, 'rgba(255,214,110,0.55)');
+  lampGlow.addColorStop(1, 'rgba(255,214,110,0)');
+  ctx.fillStyle = lampGlow;
+  ctx.beginPath(); ctx.arc(lampX, s.y - 24 * z, 18 * z, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe9a0';
+  ctx.beginPath(); ctx.arc(lampX, s.y - 24 * z, 3.8 * z, 0, Math.PI * 2); ctx.fill();
   for (const wx of [-24, 24]) {
     ctx.strokeStyle = '#4a3220';
     ctx.lineWidth = 4 * z;
     ctx.beginPath(); ctx.arc(s.x + wx * z, s.y + 2 * z, 10 * z, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 2 * z;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = cart.walkPhase * 2 + i * Math.PI / 3;
+      ctx.moveTo(s.x + wx * z - Math.cos(a) * 9 * z, s.y + 2 * z - Math.sin(a) * 9 * z);
+      ctx.lineTo(s.x + wx * z + Math.cos(a) * 9 * z, s.y + 2 * z + Math.sin(a) * 9 * z);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#6b4222';
+    ctx.beginPath(); ctx.arc(s.x + wx * z, s.y + 2 * z, 3 * z, 0, Math.PI * 2); ctx.fill();
   }
   if (withDriver) {
     ctx.fillStyle = '#2f6fb2';

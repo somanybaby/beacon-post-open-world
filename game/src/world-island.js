@@ -20,6 +20,21 @@ export function hash2(x, y, seed) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
+// Smooth value noise: bilinear blend of the corner hashes of a coarse
+// grid, with smoothstep easing. Biomes picked from this form blobby,
+// organic shapes with soft wandering edges — the old per-cell hash
+// painted the island as a checkerboard of hard squares, which read as
+// crude in every screenshot no matter how much dressing sat on top.
+export function smoothNoise(x, y, seed, cell) {
+  const gx = x / cell, gy = y / cell;
+  const ix = Math.floor(gx), iy = Math.floor(gy);
+  const fx = gx - ix, fy = gy - iy;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed);
+  const c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
 export function makeRng(seed) {
   let s = (seed * 2654435761) >>> 0 || 1;
   return function next() {
@@ -60,11 +75,22 @@ export function biomeAt(x, y, seed) {
   if (Math.hypot(x - LAKE.x, y - LAKE.y) < LAKE.r) return 'water';
   if (d > 0.93) return 'sand';
   if (Math.hypot((x - 3850) / 780, (y - 820) / 540) < 1) return 'snow';
-  if (x > 5550 && y > 1350 && y < 3100) return 'desert';
-  if ((x > 5450 && y > 3600) || Math.hypot(x - VOLCANO.x, y - VOLCANO.y) < 330) return 'rock';
-  const n = hash2(Math.floor(x / 260), Math.floor(y / 260), seed || 7);
-  if (n > 0.62) return 'forest';
-  if (n < 0.1) return 'meadow';
+  // The desert's edges wander with smooth noise on all three sides:
+  // the old per-row hash wobble was too small to see, so the dune field
+  // still read as a rectangle stamped on the island.
+  const s0 = seed || 7;
+  const duneEdge = 5550 + (smoothNoise(0, y, s0 + 3, 700) - 0.5) * 700;
+  const duneNorth = 1350 + (smoothNoise(x, 0, s0 + 8, 700) - 0.5) * 420;
+  const duneSouth = 3100 + (smoothNoise(x, 999, s0 + 11, 700) - 0.5) * 500;
+  if (x > duneEdge && y > duneNorth && y < duneSouth) return 'desert';
+  const rockEdge = 5450 + (smoothNoise(0, y, s0 + 17, 800) - 0.5) * 500;
+  if ((x > rockEdge && y > 3600) || Math.hypot(x - VOLCANO.x, y - VOLCANO.y) < 330) return 'rock';
+  // Forest and meadow from two octaves of smooth noise: big groves with
+  // a finer wobble on their edges, never a straight grid line.
+  const s = seed || 7;
+  const n = 0.7 * smoothNoise(x, y, s, 560) + 0.3 * smoothNoise(x, y, s + 13, 210);
+  if (n > 0.565) return 'forest';
+  if (n < 0.21) return 'meadow';
   return 'grass';
 }
 
