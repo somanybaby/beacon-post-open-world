@@ -194,15 +194,15 @@ export function drawSetPiece(ctx, cam, piece, time) {
   if (piece.kind === 'peak') {
     // A foothill mound first: the cone grows out of rising ground
     // instead of sitting on the grass like a paper triangle.
-    ctx.fillStyle = '#7d7466';
+    ctx.fillStyle = '#6e6558';
     ctx.beginPath(); ctx.ellipse(s.x, s.y + 2 * z, 168 * z, 26 * z, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#8d8474';
+    ctx.fillStyle = '#7a7263';
     ctx.beginPath(); ctx.ellipse(s.x - 30 * z, s.y + 1 * z, 110 * z, 17 * z, 0, Math.PI, 0); ctx.fill();
     // Two rock faces: sunlit west, shaded east, snow cap over both.
-    ctx.fillStyle = '#8a8274';
+    ctx.fillStyle = '#7c7466';
     ctx.beginPath();
     ctx.moveTo(s.x - 126 * z, s.y); ctx.lineTo(s.x, s.y - 238 * z); ctx.lineTo(s.x, s.y); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#6b6459';
+    ctx.fillStyle = '#57514a';
     ctx.beginPath();
     ctx.moveTo(s.x, s.y - 238 * z); ctx.lineTo(s.x + 126 * z, s.y); ctx.lineTo(s.x, s.y); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
@@ -235,14 +235,14 @@ export function drawSetPiece(ctx, cam, piece, time) {
   } else if (piece.kind === 'volcano') {
     // An ash apron around the cone base, same reason as the peak's
     // foothill: the volcano spreads out of its own debris field.
-    ctx.fillStyle = '#6e5c4b';
+    ctx.fillStyle = '#61503f';
     ctx.beginPath(); ctx.ellipse(s.x, s.y + 2 * z, 178 * z, 25 * z, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#7d6a56';
+    ctx.fillStyle = '#6e5c49';
     ctx.beginPath(); ctx.ellipse(s.x + 24 * z, s.y + 1 * z, 118 * z, 16 * z, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#7a6552';
+    ctx.fillStyle = '#6b5744';
     ctx.beginPath();
     ctx.moveTo(s.x - 136 * z, s.y); ctx.lineTo(s.x - 36 * z, s.y - 156 * z); ctx.lineTo(s.x, s.y - 156 * z); ctx.lineTo(s.x, s.y); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#5d4c3e';
+    ctx.fillStyle = '#4e3f33';
     ctx.beginPath();
     ctx.moveTo(s.x, s.y - 156 * z); ctx.lineTo(s.x + 36 * z, s.y - 156 * z); ctx.lineTo(s.x + 136 * z, s.y); ctx.lineTo(s.x, s.y); ctx.closePath(); ctx.fill();
     // Lava streaks cooling down both flanks.

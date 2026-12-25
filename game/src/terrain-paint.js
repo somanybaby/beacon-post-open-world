@@ -12,8 +12,8 @@ export const TERRAIN_COLORS = {
   // from generated samples): Prussian-teal sea, parchment shores, sage
   // meadows, ink-green woods. Every other colour in the game keys off
   // this table or the chart constants beside it.
-  water: '#255b6e', sand: '#f1e5cc', grass: '#8ea478', meadow: '#a9ba8b',
-  forest: '#74905f', desert: '#e6cf9a', snow: '#f4efe2', rock: '#8a8378', road: '#c47f4b',
+  water: '#17475e', sand: '#ecd9ae', grass: '#7f9c5f', meadow: '#96ad72',
+  forest: '#5f7f4c', desert: '#dfc084', snow: '#f4efe2', rock: '#6f6a5e', road: '#bc7440',
 };
 
 let grainPattern = null;
@@ -91,13 +91,13 @@ export function paintTerrain(ctx, cam, seed, time, stepOverride) {
         // deepening outward, with a foam lip where water meets land. The
         // coast stops being a flat blue cut-out and gains a shoreline.
         const d = islandDistance(cx, cy);
-        ctx.fillStyle = d < 1.025 ? '#5a929d' : d < 1.09 ? '#3e7a8c' : d < 1.3 ? '#2f687f' : TERRAIN_COLORS.water;
+        ctx.fillStyle = d < 1.025 ? '#4a8595' : d < 1.09 ? '#2f6a80' : d < 1.3 ? '#235a72' : TERRAIN_COLORS.water;
         ctx.fillRect(s.x, s.y, size, size);
         // Slow current shading over the sea: the same smooth noise as
         // the land shade, so open water drifts light and dark in pools
         // instead of staying one flat blue.
         const cur = smoothNoise(cx, cy, seed + 21, 620);
-        ctx.fillStyle = cur > 0.5 ? 'rgba(200,235,255,' + ((cur - 0.5) * 0.16) + ')' : 'rgba(0,20,60,' + ((0.5 - cur) * 0.20) + ')';
+        ctx.fillStyle = cur > 0.5 ? 'rgba(200,235,255,' + ((cur - 0.5) * 0.09) + ')' : 'rgba(0,20,60,' + ((0.5 - cur) * 0.22) + ')';
         ctx.fillRect(s.x, s.y, size, size);
         ctx.fillStyle = 'rgba(255,255,255,0.5)';
         const fw = Math.max(1.2, 4 * cam.zoom);
@@ -127,7 +127,7 @@ export function paintTerrain(ctx, cam, seed, time, stepOverride) {
       // Shade from the same smooth noise as the biomes: light drifts
       // across the ground in soft pools instead of flipping per tile.
       const shade = smoothNoise(cx, cy, seed + 9, 340);
-      ctx.fillStyle = shade > 0.5 ? 'rgba(255,255,220,' + ((shade - 0.5) * 0.14) + ')' : 'rgba(0,40,0,' + ((0.5 - shade) * 0.14) + ')';
+      ctx.fillStyle = shade > 0.5 ? 'rgba(255,255,220,' + ((shade - 0.5) * 0.07) + ')' : 'rgba(0,40,0,' + ((0.5 - shade) * 0.17) + ')';
       ctx.fillRect(s.x, s.y, size, size);
       // (Land contour lines used to be drawn as cell-edge segments
       // here — axis-aligned, they read as hairline seams. They are
@@ -220,8 +220,8 @@ function paintSmoothContours(ctx, cam, seed) {
   // Smooth the depth-band fills themselves: a band of the deeper
   // colour centred on each threshold hides the cell steps between
   // the water shades, then the pale ring line goes on top.
-  trace(shifted(dist, (v) => v - 1.025), '#3e7a8c', 22);
-  trace(shifted(dist, (v) => v - 1.09), '#2f687f', 22);
+  trace(shifted(dist, (v) => v - 1.025), '#2f6a80', 22);
+  trace(shifted(dist, (v) => v - 1.09), '#235a72', 22);
   trace(shifted(dist, (v) => v - 1.3), TERRAIN_COLORS.water, 22);
   for (const t of [1.3, 1.09, 1.025]) trace(shifted(dist, (v) => v - t), 'rgba(215,238,232,0.5)', 2.4);
   // The biome fields run everywhere — under the sea and across the
@@ -278,7 +278,7 @@ function paintSoftPatches(ctx, cam, view, seed) {
       const r = (130 + n * 130) * cam.zoom;
       const warm = n > 0.62;
       const g = ctx.createRadialGradient(s.x, s.y, r * 0.1, s.x, s.y, r);
-      g.addColorStop(0, warm ? 'rgba(255,246,190,0.10)' : 'rgba(18,60,20,0.10)');
+      g.addColorStop(0, warm ? 'rgba(255,246,190,0.05)' : 'rgba(18,60,20,0.13)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
@@ -318,7 +318,7 @@ function paintTrees(ctx, cam, view, seed) {
       const s = cam.toScreen(jx, jy);
       const z = cam.zoom;
       const sc = 0.85 + n * 0.55; // no two pines the same height
-      ctx.fillStyle = 'rgba(20,30,16,0.25)';
+      ctx.fillStyle = 'rgba(20,30,16,0.34)';
       ctx.beginPath(); ctx.ellipse(s.x, s.y, 17 * z * sc, 5 * z, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#5a4632';
       ctx.fillRect(s.x - 2.4 * z, s.y - 14 * z * sc, 4.8 * z, 14 * z * sc);
@@ -326,12 +326,12 @@ function paintTrees(ctx, cam, view, seed) {
         // A round leafy tree mixed into the pines: canopy of five lobes,
         // a lit crown, and fruit — drawn bigger than the old sprite so a
         // tree reads as a tree at screenshot zoom, not a green dot.
-        ctx.fillStyle = '#2f6b35';
+        ctx.fillStyle = '#26552b';
         ctx.beginPath();
         ctx.arc(s.x - 17 * z * sc, s.y - 18 * z * sc, 11 * z * sc, 0, Math.PI * 2);
         ctx.arc(s.x + 17 * z * sc, s.y - 18 * z * sc, 11 * z * sc, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#35763c';
+        ctx.fillStyle = '#2f6b35';
         ctx.beginPath();
         ctx.arc(s.x, s.y - 38 * z * sc, 19 * z * sc, 0, Math.PI * 2);
         ctx.arc(s.x - 14 * z * sc, s.y - 25 * z * sc, 13 * z * sc, 0, Math.PI * 2);
@@ -349,8 +349,8 @@ function paintTrees(ctx, cam, view, seed) {
         // the first saturated palette shouted over the landmarks.
         const amber = n > 0.80 && n <= 0.86;
         const tiers = amber
-          ? [[26, 10, '#7c4f20'], [21, 24, '#8a5a24'], [16, 38, '#a5712f'], [11, 52, '#bf8f42']]
-          : [[26, 10, '#243f2d'], [21, 24, '#2e4a38'], [16, 38, '#3b5947'], [11, 52, '#4a7263']];
+          ? [[26, 10, '#6e451c'], [21, 24, '#7c4f20'], [16, 38, '#96652a'], [11, 52, '#b0823a']]
+          : [[26, 10, '#1c3324'], [21, 24, '#274430'], [16, 38, '#35543f'], [11, 52, '#47705c']];
         // A smaller partner pine behind-left on some tiles: groves read
         // as clusters, not a grid of single trees.
         if (n > 0.45 && n < 0.72) {
@@ -383,6 +383,15 @@ function paintTrees(ctx, cam, view, seed) {
           ctx.moveTo(s.x, s.y - (base + 21) * z * sc);
           ctx.lineTo(s.x - halfW * 0.55 * z * sc, s.y - base * z * sc + 12 * z * sc);
           ctx.lineTo(s.x - halfW * 0.1 * z * sc, s.y - base * z * sc + 12 * z * sc);
+          ctx.closePath(); ctx.fill();
+          // Dark right facet: the sample's trees are lit from the left
+          // and fall off into shade on the right — one flat triangle
+          // per tier is what made ours read as paper cut-outs.
+          ctx.fillStyle = 'rgba(8,20,12,0.20)';
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y - (base + 21) * z * sc);
+          ctx.lineTo(s.x + halfW * 0.12 * z * sc, s.y - base * z * sc + 12 * z * sc);
+          ctx.lineTo(s.x + halfW * z * sc, s.y - base * z * sc + 12 * z * sc);
           ctx.closePath(); ctx.fill();
         }
         // Underbrush at the foot: two dark tufts so the tree sits IN

@@ -109,8 +109,11 @@ function drawToast(ctx, state, w) {
   glow.addColorStop(1, 'rgba(255,240,170,0)');
   ctx.fillStyle = glow;
   ctx.beginPath(); ctx.arc(mx, my, 17, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffe95e';
+  ctx.fillStyle = '#f5b921';
   ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#8a5a18';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
   ctx.fillStyle = '#c94f38';
   ctx.fillRect(mx - 5, my + 8, 10, 6);
   ctx.fillStyle = '#2e3a34';

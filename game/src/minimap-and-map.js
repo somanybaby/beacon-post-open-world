@@ -32,7 +32,7 @@ export function paintMapBase(ctx, rect, seed, step) {
       // chart's shallows ring the island the same way.
       if (t === 'water') {
         const d = islandDistance(wx + step / 2, wy + step / 2);
-        ctx.fillStyle = d < 1.025 ? '#5a929d' : d < 1.09 ? '#3e7a8c' : d < 1.3 ? '#2f687f' : TERRAIN_COLORS.water;
+        ctx.fillStyle = d < 1.025 ? '#4a8595' : d < 1.09 ? '#2f6a80' : d < 1.3 ? '#235a72' : TERRAIN_COLORS.water;
       } else {
         // Road cells take their underlying biome, exactly as the world
         // painter does — a fixed grass fill stamped green dashes along
