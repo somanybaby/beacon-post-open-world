@@ -3,15 +3,67 @@
 // terrain rule in world-island.js plus a seeded speckle, so the ground the
 // player walks is exactly the ground the full map draws in miniature.
 
-import { TILE, WORLD_W, WORLD_H, terrainAt, biomeAt, hash2, islandDistance, smoothNoise } from './world-island.js';
+import { TILE, WORLD_W, WORLD_H, terrainAt, biomeAt, hash2, islandDistance, smoothNoise, LAKE, VOLCANO } from './world-island.js';
 import { drawRoads, drawRoadDressing } from './roads-and-routes.js';
+import { BEACONS, VILLAGES } from './landmarks.js';
 
 export const TERRAIN_COLORS = {
-  water: '#2e6da8', sand: '#e3cf8f', grass: '#69a84f', meadow: '#86c05e',
-  forest: '#4d8a44', desert: '#dbb96e', snow: '#eef2f4', rock: '#8d8578', road: '#b08d57',
+  // Vintage nautical-chart palette (art direction picked by the owner
+  // from generated samples): Prussian-teal sea, parchment shores, sage
+  // meadows, ink-green woods. Every other colour in the game keys off
+  // this table or the chart constants beside it.
+  water: '#255b6e', sand: '#f1e5cc', grass: '#8ea478', meadow: '#a9ba8b',
+  forest: '#74905f', desert: '#e6cf9a', snow: '#f4efe2', rock: '#8a8378', road: '#c47f4b',
 };
 
-export function paintTerrain(ctx, cam, seed, time) {
+let grainPattern = null;
+// A fine grain over the painted ground: a pre-rendered tile of tiny
+// black and white specks, pattern-filled once per frame at very low
+// alpha. Flat colour is what reads as "crude" up close; this gives
+// every biome the same paper-like tooth without per-cell cost.
+export function paintGrain(ctx, view) {
+  if (!grainPattern) {
+    const g = document.createElement('canvas');
+    g.width = 256; g.height = 256;
+    const gc = g.getContext('2d');
+    let s = 1234567;
+    const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+    for (let i = 0; i < 6800; i++) {
+      gc.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.55)';
+      gc.fillRect(Math.floor(rnd() * 256), Math.floor(rnd() * 256), 2, 2);
+    }
+    grainPattern = ctx.createPattern(g, 'repeat');
+  }
+  ctx.save();
+  ctx.globalAlpha = 0.07;
+  ctx.fillStyle = grainPattern;
+  ctx.fillRect(0, 0, view.w, view.h);
+  ctx.restore();
+}
+
+let warmCanvas = null;
+// One warm wash from the top-left, the reference painting's sunlight:
+// a screen-space gradient so every biome shares the same light. It is
+// pre-rendered once into a small offscreen canvas and stretched over
+// the view each frame — a full-screen gradient fill every frame cost
+// a third of the frame rate in the software-rendered probe, and a
+// gradient stretched from small is indistinguishable.
+export function paintWarmLight(ctx, view) {
+  if (!warmCanvas) {
+    warmCanvas = document.createElement('canvas');
+    warmCanvas.width = 256; warmCanvas.height = 160;
+    const wc = warmCanvas.getContext('2d');
+    const g = wc.createLinearGradient(0, 0, 256 * 0.75, 160 * 0.9);
+    g.addColorStop(0, 'rgba(255,216,140,0.07)');
+    g.addColorStop(0.55, 'rgba(255,216,140,0.0)');
+    g.addColorStop(1, 'rgba(30,40,90,0.045)');
+    wc.fillStyle = g;
+    wc.fillRect(0, 0, 256, 160);
+  }
+  ctx.drawImage(warmCanvas, 0, 0, view.w, view.h);
+}
+
+export function paintTerrain(ctx, cam, seed, time, stepOverride) {
   const view = cam.viewRect();
   const x0 = Math.max(0, Math.floor(view.x / TILE) * TILE);
   const y0 = Math.max(0, Math.floor(view.y / TILE) * TILE);
@@ -24,8 +76,10 @@ export function paintTerrain(ctx, cam, seed, time) {
   // 32-unit increments instead of 64, and with the smooth-noise biomes
   // the coastline and grove edges come out as curves, not staircases.
   // (Quarter-tile steps were tried: the per-cell terrain rule made the
-  // frame rate collapse in play, so half-tile is the floor.)
-  const STEP = TILE / 2;
+  // frame rate collapse in play, so half-tile is the floor — per frame.
+  // The pre-render pass passes a much finer step, because it pays the
+  // cost once at load instead of every frame.)
+  const STEP = stepOverride || TILE / 2;
   for (let ty = y0; ty < y1; ty += STEP) {
     for (let tx = x0; tx < x1; tx += STEP) {
       const cx = tx + STEP / 2, cy = ty + STEP / 2;
@@ -37,7 +91,13 @@ export function paintTerrain(ctx, cam, seed, time) {
         // deepening outward, with a foam lip where water meets land. The
         // coast stops being a flat blue cut-out and gains a shoreline.
         const d = islandDistance(cx, cy);
-        ctx.fillStyle = d < 1.05 ? '#3f88ba' : d < 1.14 ? '#3578ad' : TERRAIN_COLORS.water;
+        ctx.fillStyle = d < 1.025 ? '#5a929d' : d < 1.09 ? '#3e7a8c' : d < 1.3 ? '#2f687f' : TERRAIN_COLORS.water;
+        ctx.fillRect(s.x, s.y, size, size);
+        // Slow current shading over the sea: the same smooth noise as
+        // the land shade, so open water drifts light and dark in pools
+        // instead of staying one flat blue.
+        const cur = smoothNoise(cx, cy, seed + 21, 620);
+        ctx.fillStyle = cur > 0.5 ? 'rgba(200,235,255,' + ((cur - 0.5) * 0.16) + ')' : 'rgba(0,20,60,' + ((0.5 - cur) * 0.20) + ')';
         ctx.fillRect(s.x, s.y, size, size);
         ctx.fillStyle = 'rgba(255,255,255,0.5)';
         const fw = Math.max(1.2, 4 * cam.zoom);
@@ -45,6 +105,9 @@ export function paintTerrain(ctx, cam, seed, time) {
         if (terrainAt(cx + STEP, cy, seed) !== 'water') ctx.fillRect(s.x + size - fw, s.y, fw, size);
         if (terrainAt(cx, cy - STEP, seed) !== 'water') ctx.fillRect(s.x, s.y, size, fw);
         if (terrainAt(cx, cy + STEP, seed) !== 'water') ctx.fillRect(s.x, s.y + size - fw, size, fw);
+        // (Depth rings used to be drawn as cell-edge segments here;
+        // they are now smooth marching-squares curves — see
+        // paintSmoothContours below.)
         continue;
       }
       // Road tiles paint their underlying biome, not the road colour: the
@@ -52,11 +115,23 @@ export function paintTerrain(ctx, cam, seed, time) {
       // stuck out in stair-step teeth along every curve.
       ctx.fillStyle = TERRAIN_COLORS[t === 'road' ? biomeAt(cx, cy, seed) : t];
       ctx.fillRect(s.x, s.y, size, size);
+      // Wet sand: a sand cell touching water darkens, so the shoreline
+      // steps water → wet sand → dry sand instead of two colours
+      // colliding at the foam line.
+      if (t === 'sand'
+        && (terrainAt(cx - STEP, cy, seed) === 'water' || terrainAt(cx + STEP, cy, seed) === 'water'
+          || terrainAt(cx, cy - STEP, seed) === 'water' || terrainAt(cx, cy + STEP, seed) === 'water')) {
+        ctx.fillStyle = 'rgba(146,116,66,0.38)';
+        ctx.fillRect(s.x, s.y, size, size);
+      }
       // Shade from the same smooth noise as the biomes: light drifts
       // across the ground in soft pools instead of flipping per tile.
       const shade = smoothNoise(cx, cy, seed + 9, 340);
       ctx.fillStyle = shade > 0.5 ? 'rgba(255,255,220,' + ((shade - 0.5) * 0.14) + ')' : 'rgba(0,40,0,' + ((0.5 - shade) * 0.14) + ')';
       ctx.fillRect(s.x, s.y, size, size);
+      // (Land contour lines used to be drawn as cell-edge segments
+      // here — axis-aligned, they read as hairline seams. They are
+      // now smooth marching-squares curves: paintSmoothContours.)
       // (An earlier edge-blend wash was tried and removed: per-cell
       // translucent squares showed as a halo along grove borders. The
       // smooth-noise biome edge at half-tile steps stands on its own.)
@@ -64,12 +139,125 @@ export function paintTerrain(ctx, cam, seed, time) {
     }
   }
   paintSoftPatches(ctx, cam, view, seed);
+  paintSmoothContours(ctx, cam, seed);
   drawRoads(ctx, cam);
-  paintTrees(ctx, cam, view, seed);
+  // Ground life BEFORE the trees: flower tufts used to land on top of
+  // canopies wherever a tree shared their tile.
   paintTileLife(ctx, cam, view, seed);
+  paintTrees(ctx, cam, view, seed);
   drawRoadDressing(ctx, cam);
   paintCloudShadows(ctx, cam, view, seed, time);
   paintWaves(ctx, cam, view, seed, time);
+}
+
+// Smooth boundary curves over the cell base, extracted with marching
+// squares from the same fields the terrain rule uses. The cell base
+// alone — even at 15-unit steps — still shows axis-aligned steps on
+// every coastline and grove edge; a filled band centred on the true
+// field boundary rounds the staircase into a curve, and a hairline on
+// the boundary itself gives the engraved chart edge. This runs inside
+// paintTerrain, whose only caller now is the pre-render bake, so the
+// per-field grid cost is paid once at load.
+function traceField(ctx, cam, values, nx, ny, x0, y0, step, color, widthWorld) {
+  const at = (i, j) => values[j * nx + i];
+  const lerp = (a, b) => (a === b ? 0.5 : (0 - a) / (b - a));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1, widthWorld * cam.zoom);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let j = 0; j + 1 < ny; j++) {
+    for (let i = 0; i + 1 < nx; i++) {
+      const tl = at(i, j), tr = at(i + 1, j), br = at(i + 1, j + 1), bl = at(i, j + 1);
+      let code = 0;
+      if (tl > 0) code |= 1;
+      if (tr > 0) code |= 2;
+      if (br > 0) code |= 4;
+      if (bl > 0) code |= 8;
+      if (code === 0 || code === 15) continue;
+      const gx = x0 + i * step, gy = y0 + j * step;
+      const T = [gx + step * lerp(tl, tr), gy];
+      const R = [gx + step, gy + step * lerp(tr, br)];
+      const B = [gx + step * lerp(bl, br), gy + step];
+      const L = [gx, gy + step * lerp(tl, bl)];
+      const seg = (a, b) => {
+        const pa = cam.toScreen(a[0], a[1]), pb = cam.toScreen(b[0], b[1]);
+        ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y);
+      };
+      switch (code) {
+        case 1: case 14: seg(T, L); break;
+        case 2: case 13: seg(T, R); break;
+        case 3: case 12: seg(L, R); break;
+        case 4: case 11: seg(B, R); break;
+        case 5: seg(T, L); seg(B, R); break;
+        case 6: case 9: seg(T, B); break;
+        case 7: case 8: seg(L, B); break;
+        case 10: seg(T, R); seg(L, B); break;
+      }
+    }
+  }
+  ctx.stroke();
+}
+
+function fieldGrid(field, step) {
+  const x0 = -72, y0 = -72;
+  const nx = Math.ceil((WORLD_W + 144) / step) + 1;
+  const ny = Math.ceil((WORLD_H + 144) / step) + 1;
+  const values = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) values[j * nx + i] = field(x0 + i * step, y0 + j * step);
+  }
+  return { values, nx, ny, x0, y0, step };
+}
+
+function paintSmoothContours(ctx, cam, seed) {
+  const s = seed || 7;
+  const STEP = 36;
+  const trace = (grid, color, w) => traceField(ctx, cam, grid.values, grid.nx, grid.ny, grid.x0, grid.y0, grid.step, color, w);
+  // Island-distance family: depth rings, the sand band and the coast.
+  const dist = fieldGrid((x, y) => islandDistance(x, y), STEP);
+  const shifted = (grid, f) => ({ ...grid, values: grid.values.map(f) });
+  // Smooth the depth-band fills themselves: a band of the deeper
+  // colour centred on each threshold hides the cell steps between
+  // the water shades, then the pale ring line goes on top.
+  trace(shifted(dist, (v) => v - 1.025), '#3e7a8c', 22);
+  trace(shifted(dist, (v) => v - 1.09), '#2f687f', 22);
+  trace(shifted(dist, (v) => v - 1.3), TERRAIN_COLORS.water, 22);
+  for (const t of [1.3, 1.09, 1.025]) trace(shifted(dist, (v) => v - t), 'rgba(215,238,232,0.5)', 2.4);
+  // The biome fields run everywhere — under the sea and across the
+  // desert too — but the terrain rule masks them: water, sand, snow,
+  // desert and rock all outrank the forest/meadow noise. The traced
+  // bands must be masked the same way, or ribbons of meadow colour
+  // loop across the dunes and out into the ocean. maskHere is
+  // positive only where the noise biomes are actually in charge.
+  const duneEdge = (y) => 5550 + (smoothNoise(0, y, s + 3, 700) - 0.5) * 700;
+  const duneNorth = (x) => 1350 + (smoothNoise(x, 0, s + 8, 700) - 0.5) * 420;
+  const duneSouth = (x) => 3100 + (smoothNoise(x, 999, s + 11, 700) - 0.5) * 500;
+  const desertF = (x, y) => Math.min(x - duneEdge(y), y - duneNorth(x), duneSouth(x) - y);
+  const snowF = (x, y) => 1 - Math.hypot((x - 3850) / 780, (y - 820) / 540);
+  const rockEdge = (y) => 5450 + (smoothNoise(0, y, s + 17, 800) - 0.5) * 500;
+  const rockF = (x, y) => Math.max(Math.min(x - rockEdge(y), y - 3600), 330 - Math.hypot(x - VOLCANO.x, y - VOLCANO.y));
+  const lakeOut = (x, y) => Math.hypot(x - LAKE.x, y - LAKE.y) - LAKE.r;
+  const maskGrid = fieldGrid((x, y) => Math.min((0.93 - islandDistance(x, y)) * 2, -desertF(x, y) / 300, -snowF(x, y), -rockF(x, y) / 300, lakeOut(x, y) / 300), STEP);
+  const biomeN = (x, y) => 0.7 * smoothNoise(x, y, s, 560) + 0.3 * smoothNoise(x, y, s + 13, 210);
+  const nGrid = fieldGrid(biomeN, STEP);
+  const masked = (grid, f) => ({ ...grid, values: grid.values.map((v, i) => Math.min(f(v), maskGrid.values[i])) });
+  trace(masked(nGrid, (v) => v - 0.565), TERRAIN_COLORS.forest, 17);
+  trace(masked(nGrid, (v) => 0.21 - v), TERRAIN_COLORS.meadow, 17);
+  trace(fieldGrid((x, y) => Math.min(desertF(x, y), (0.93 - islandDistance(x, y)) * 300, lakeOut(x, y)), STEP), TERRAIN_COLORS.desert, 18);
+  trace(fieldGrid((x, y) => Math.min(snowF(x, y), (0.93 - islandDistance(x, y)) * 2), STEP), TERRAIN_COLORS.snow, 16);
+  trace(fieldGrid((x, y) => Math.min(rockF(x, y), (0.93 - islandDistance(x, y)) * 300), STEP), TERRAIN_COLORS.rock, 16);
+  // Sand bands last among the fills: the inner edge (d = 0.93), the
+  // coastline itself, and the lake shore.
+  trace(shifted(dist, (v) => 0.93 - v), TERRAIN_COLORS.sand, 15);
+  trace(shifted(dist, (v) => 1 - v), TERRAIN_COLORS.sand, 27);
+  trace(fieldGrid((x, y) => Math.hypot(x - LAKE.x, y - LAKE.y) - LAKE.r, STEP), TERRAIN_COLORS.sand, 18);
+  // Foam hairlines on both shorelines, then the chart's ink edge.
+  trace(shifted(dist, (v) => 1 - v), 'rgba(255,255,255,0.5)', 3);
+  trace(shifted(dist, (v) => 1 - v), 'rgba(58,66,44,0.30)', 1.6);
+  // Topographic levels from the shade field.
+  const shade = fieldGrid((x, y) => smoothNoise(x, y, s + 9, 340), STEP);
+  for (let k = 1; k < 7; k++) trace(shifted(shade, (v) => v - k / 7), 'rgba(58,66,44,0.15)', 2);
 }
 
 // Large soft light and colour pools laid over the base: a painterly
@@ -135,9 +323,14 @@ function paintTrees(ctx, cam, view, seed) {
       ctx.fillStyle = '#5a4632';
       ctx.fillRect(s.x - 2.4 * z, s.y - 14 * z * sc, 4.8 * z, 14 * z * sc);
       if (n > 0.86) {
-        // A round leafy tree mixed into the pines: canopy of three lobes,
+        // A round leafy tree mixed into the pines: canopy of five lobes,
         // a lit crown, and fruit — drawn bigger than the old sprite so a
         // tree reads as a tree at screenshot zoom, not a green dot.
+        ctx.fillStyle = '#2f6b35';
+        ctx.beginPath();
+        ctx.arc(s.x - 17 * z * sc, s.y - 18 * z * sc, 11 * z * sc, 0, Math.PI * 2);
+        ctx.arc(s.x + 17 * z * sc, s.y - 18 * z * sc, 11 * z * sc, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = '#35763c';
         ctx.beginPath();
         ctx.arc(s.x, s.y - 38 * z * sc, 19 * z * sc, 0, Math.PI * 2);
@@ -149,9 +342,30 @@ function paintTrees(ctx, cam, view, seed) {
         ctx.fillStyle = '#67b96a';
         ctx.beginPath(); ctx.arc(s.x - 9 * z * sc, s.y - 48 * z * sc, 5 * z * sc, 0, Math.PI * 2); ctx.fill();
       } else {
-        // Layered pine: three stacked skirts, dark at the base and lit
+        // Layered pine: four stacked skirts, dark at the base and lit
         // toward the tip, with a pale sun edge on the left of each tier.
-        const tiers = [[21, 12, '#27592c'], [16, 27, '#2e6b34'], [11, 42, '#3f8a44']];
+        // A rare pine has turned amber — a warm accent that breaks the
+        // all-green canopy. Muted earth tones, not traffic-cone orange:
+        // the first saturated palette shouted over the landmarks.
+        const amber = n > 0.80 && n <= 0.86;
+        const tiers = amber
+          ? [[26, 10, '#7c4f20'], [21, 24, '#8a5a24'], [16, 38, '#a5712f'], [11, 52, '#bf8f42']]
+          : [[26, 10, '#243f2d'], [21, 24, '#2e4a38'], [16, 38, '#3b5947'], [11, 52, '#4a7263']];
+        // A smaller partner pine behind-left on some tiles: groves read
+        // as clusters, not a grid of single trees.
+        if (n > 0.45 && n < 0.72) {
+          const px = s.x - 20 * z * sc, py = s.y + 2 * z;
+          ctx.fillStyle = 'rgba(20,30,16,0.20)';
+          ctx.beginPath(); ctx.ellipse(px, py, 13 * z * sc, 4 * z, 0, 0, Math.PI * 2); ctx.fill();
+          for (const [halfW, base, col] of tiers) {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.moveTo(px, py - (base + 17) * z * sc * 0.72);
+            ctx.lineTo(px - halfW * z * sc * 0.72, py - base * z * sc * 0.72 + 9 * z * sc);
+            ctx.lineTo(px + halfW * z * sc * 0.72, py - base * z * sc * 0.72 + 9 * z * sc);
+            ctx.closePath(); ctx.fill();
+          }
+        }
         for (const [halfW, base, col] of tiers) {
           ctx.fillStyle = col;
           ctx.beginPath();
@@ -159,13 +373,25 @@ function paintTrees(ctx, cam, view, seed) {
           ctx.lineTo(s.x - halfW * z * sc, s.y - base * z * sc + 12 * z * sc);
           ctx.lineTo(s.x + halfW * z * sc, s.y - base * z * sc + 12 * z * sc);
           ctx.closePath(); ctx.fill();
-          ctx.fillStyle = 'rgba(190,255,180,0.20)';
+          // A thin ink outline on every tier — the engraved edge that
+          // makes the whole world read as a printed chart.
+          ctx.strokeStyle = 'rgba(24,36,28,0.5)';
+          ctx.lineWidth = Math.max(1, 1.1 * z);
+          ctx.stroke();
+          ctx.fillStyle = amber ? 'rgba(255,230,170,0.22)' : 'rgba(190,255,180,0.20)';
           ctx.beginPath();
           ctx.moveTo(s.x, s.y - (base + 21) * z * sc);
           ctx.lineTo(s.x - halfW * 0.55 * z * sc, s.y - base * z * sc + 12 * z * sc);
           ctx.lineTo(s.x - halfW * 0.1 * z * sc, s.y - base * z * sc + 12 * z * sc);
           ctx.closePath(); ctx.fill();
         }
+        // Underbrush at the foot: two dark tufts so the tree sits IN
+        // the grove instead of standing on bare ground.
+        ctx.fillStyle = 'rgba(30,52,34,0.5)';
+        ctx.beginPath();
+        ctx.arc(s.x - 13 * z * sc, s.y - 1 * z, 4.5 * z * sc, 0, Math.PI * 2);
+        ctx.arc(s.x + 12 * z * sc, s.y - 1 * z, 3.8 * z * sc, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
   }
@@ -202,8 +428,25 @@ function paintTileLife(ctx, cam, view, seed) {
       const px = tx + 10 + n * 44, py = ty + 14 + (1 - n) * 38;
       const s = cam.toScreen(px, py);
       const z = cam.zoom;
+      // Boulders keep clear of beacon yards and villages: one spawned
+      // under the Lake Beacon tower base and read as damage to it.
+      const nearHome = BEACONS.some((b) => Math.hypot(px - b.x, py - b.y) < 110)
+        || VILLAGES.some((v) => Math.hypot(px - v.x, py - v.y) < 130);
       if (t === 'grass' || t === 'meadow') {
-        if (n > 0.945) {
+        if (n > 0.90 && n <= 0.945 && !nearHome) {
+          // A weathered boulder in the fields: grey dome, lit top-left,
+          // a crack line. Fields stop being only green and dots.
+          ctx.fillStyle = 'rgba(20,30,16,0.22)';
+          ctx.beginPath(); ctx.ellipse(s.x, s.y + 3 * z, 13 * z, 4 * z, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#8d8d84';
+          ctx.beginPath(); ctx.ellipse(s.x, s.y, 12 * z, 9 * z, 0, Math.PI, 0); ctx.fill();
+          ctx.fillRect(s.x - 12 * z, s.y - 1 * z, 24 * z, 3 * z);
+          ctx.fillStyle = '#a9a9a0';
+          ctx.beginPath(); ctx.ellipse(s.x - 3 * z, s.y - 4 * z, 6.5 * z, 4 * z, -0.3, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(60,60,55,0.55)';
+          ctx.lineWidth = 1.4 * z;
+          ctx.beginPath(); ctx.moveTo(s.x + 2 * z, s.y - 8 * z); ctx.lineTo(s.x - 1 * z, s.y - 2 * z); ctx.lineTo(s.x + 3 * z, s.y + 1 * z); ctx.stroke();
+        } else if (n > 0.945) {
           // A lone leafy tree out in the fields — a landmark in miniature.
           ctx.fillStyle = 'rgba(20,30,16,0.25)';
           ctx.beginPath(); ctx.ellipse(s.x, s.y + 8 * z, 14 * z, 4.5 * z, 0, 0, Math.PI * 2); ctx.fill();
@@ -244,6 +487,17 @@ function paintTileLife(ctx, cam, view, seed) {
           }
           ctx.strokeStyle = '#3f7a33'; ctx.lineWidth = 1.6 * z;
           ctx.beginPath(); ctx.moveTo(s.x, s.y + 6 * z); ctx.lineTo(s.x - 3 * z, s.y - 3 * z); ctx.moveTo(s.x + 4 * z, s.y + 6 * z); ctx.lineTo(s.x + 7 * z, s.y - 4 * z); ctx.stroke();
+          // Extra grass blades around the flowers: the reference ground
+          // is textured grass all over, not dots on flat colour. Thin
+          // fillRects, not strokes — a stroke version of this cost a
+          // third of the frame rate in the headless probe.
+          ctx.fillStyle = 'rgba(46,94,32,0.5)';
+          ctx.fillRect(s.x - 10 * z, s.y - 2 * z, 1.7 * z, (6 + n * 5) * z);
+          ctx.fillRect(s.x + 12 * z, s.y - 1 * z, 1.7 * z, (5 + n * 6) * z);
+          if (n > 0.4) ctx.fillRect(s.x + 1 * z, s.y + 1 * z, 1.7 * z, (5 + n * 4) * z);
+          ctx.fillStyle = 'rgba(168,214,120,0.55)';
+          ctx.fillRect(s.x - 6 * z, s.y, 1.7 * z, (5 + n * 5) * z);
+          if (n < 0.75) ctx.fillRect(s.x + 9 * z, s.y - 2 * z, 1.7 * z, (6 + n * 4) * z);
         }
       } else if (t === 'desert' && n < 0.52) {
         // Dry scrub between the cacti: twiggy strokes, sun-bleached tips.

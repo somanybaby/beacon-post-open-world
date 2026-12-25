@@ -5,8 +5,8 @@
 // in its own file; nothing here knows how a tree or a beacon is drawn.
 
 import { Camera, clampCameraToWorld } from './camera-follow.js';
-import { paintTerrain } from './terrain-paint.js';
-import { BEACONS, VILLAGES, SET_PIECES, SIGNPOSTS, BOATS, SHEEP, drawBeacon, drawSetPiece, drawVillage, drawSignpost, drawBirds, drawBoat, drawSheep, drawStoneCircle } from './landmarks.js';
+import { buildStaticLayer, drawStaticLayer } from './prerender.js';
+import { BEACONS, VILLAGES, SET_PIECES, SIGNPOSTS, BOATS, SHEEP, drawBeacon, drawSetPiece, drawVillage, drawSignpost, drawBirds, drawBoat, drawSheep, drawStoneCircle, drawFarmstead, drawBeachUmbrella, drawDesertBones } from './landmarks.js';
 import { createPlayer, moveOnFoot, drawPlayer } from './player-on-foot.js';
 import { createCart, moveCart, nearCart, drawCart } from './sail-cart.js';
 import { createQuest, lightBeacon, nearBeacon } from './quests-beacons.js';
@@ -21,6 +21,11 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const shot = readShotRequest();
 const SEED = shot ? shot.seed : 7;
+// Supersampling: the world is painted into a backing store SS times
+// the CSS size and the browser scales it back down, which smooths
+// every diagonal, circle and beam edge — the single biggest cure for
+// the "crude" stair-step look. ?ss=1 turns it off for weak machines.
+const SS = Math.max(1, Math.min(2, parseFloat(new URLSearchParams(window.location.search).get('ss') || '2') || 2));
 
 export const state = {
   view: { w: 1280, h: 800 },
@@ -38,12 +43,19 @@ export const state = {
 state.camera.x = state.player.x;
 state.camera.y = state.player.y;
 
+// The whole static island is painted once, here: ground, roads,
+// trees, ground life, grain and light. Every frame afterwards just
+// blits the visible slice (see prerender.js for why).
+const staticLayer = buildStaticLayer(SEED);
+
 function resize() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  state.view.w = canvas.width;
-  state.view.h = canvas.height;
-  state.camera.resize(canvas.width, canvas.height);
+  canvas.width = Math.round(window.innerWidth * SS);
+  canvas.height = Math.round(window.innerHeight * SS);
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+  state.view.w = window.innerWidth;
+  state.view.h = window.innerHeight;
+  state.camera.resize(window.innerWidth, window.innerHeight);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -144,7 +156,7 @@ function update(dt) {
 
 function draw(now) {
   const cam = state.camera;
-  paintTerrain(ctx, cam, SEED, now / 1000);
+  drawStaticLayer(ctx, cam, staticLayer);
   // Depth order: caches on the ground, then every tall thing sorted by y.
   for (const c of CACHES) drawCache(ctx, cam, c, state.caches.found[c.id], now / 1000);
   const tall = [];
@@ -155,6 +167,9 @@ function draw(now) {
   for (const bt of BOATS) tall.push({ y: bt.y, fn: () => drawBoat(ctx, cam, bt, now / 1000) });
   for (const sh of SHEEP) tall.push({ y: sh.y, fn: () => drawSheep(ctx, cam, sh, now / 1000) });
   tall.push({ y: 2640, fn: () => drawStoneCircle(ctx, cam, now / 1000) });
+  tall.push({ y: 2450 + 66, fn: () => drawFarmstead(ctx, cam, now / 1000) });
+  tall.push({ y: 2500 + 30, fn: () => drawBeachUmbrella(ctx, cam) });
+  tall.push({ y: 2750 + 20, fn: () => drawDesertBones(ctx, cam) });
   tall.push({ y: state.cart.y + 6, fn: () => drawCart(ctx, cam, state.cart, state.player.mode === 'cart', now / 1000) });
   if (state.player.mode === 'foot') tall.push({ y: state.player.y + 4, fn: () => drawPlayer(ctx, cam, state.player) });
   tall.sort((a, b2) => a.y - b2.y);
@@ -173,6 +188,7 @@ function frame(nowMs) {
   last = nowMs;
   if (!shot && !state.mapOpen) update(dt);
   else if (shot) { state.elapsed += 0; }
+  ctx.setTransform(SS, 0, 0, SS, 0, 0);
   draw(nowMs);
   requestAnimationFrame(frame);
 }

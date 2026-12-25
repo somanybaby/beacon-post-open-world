@@ -58,7 +58,10 @@ export function drawRoads(ctx, cam) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const pass of [{ w: 58, c: '#8a6b42' }, { w: 46, c: '#b08d57' }]) {
+  // A wide translucent shoulder first, so the road's edge feathers
+  // into whatever ground it crosses instead of meeting it in a hard
+  // colour collision; then the casing and the surface over it.
+  for (const pass of [{ w: 76, c: 'rgba(154,95,54,0.32)' }, { w: 58, c: '#9a5f36' }, { w: 46, c: '#c47f4b' }]) {
     ctx.strokeStyle = pass.c;
     ctx.lineWidth = pass.w * cam.zoom;
     ctx.beginPath();

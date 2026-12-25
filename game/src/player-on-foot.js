@@ -59,6 +59,13 @@ export function drawPlayer(ctx, cam, player) {
   ctx.stroke();
   ctx.fillStyle = '#2f6fb2';
   ctx.fillRect(s.x - 10 * z, s.y - 36 * z + bob, 20 * z, 22 * z);
+  // A darker shade down the coat's right side and a thin outline, so
+  // the messenger reads as a lit figure, not a flat blue block.
+  ctx.fillStyle = 'rgba(18,48,86,0.45)';
+  ctx.fillRect(s.x + 4 * z, s.y - 36 * z + bob, 6 * z, 22 * z);
+  ctx.strokeStyle = 'rgba(16,36,64,0.65)';
+  ctx.lineWidth = 1.5 * z;
+  ctx.strokeRect(s.x - 10 * z, s.y - 36 * z + bob, 20 * z, 22 * z);
   ctx.fillStyle = '#d84b35';
   ctx.fillRect(s.x + (player.face > 0 ? 2 : -15) * z, s.y - 28 * z + bob, 13 * z, 12 * z);
   ctx.fillStyle = '#a83a28';

@@ -176,11 +176,14 @@ export function drawLabel(ctx, x, y, text, z) {
   const w = ctx.measureText(text).width + 14;
   // Rounded pill, same family as the HUD panels: the sharp black name
   // rectangles clashed with the rounded chrome everywhere else.
-  ctx.fillStyle = 'rgba(18,24,20,0.72)';
+  ctx.fillStyle = 'rgba(243,232,208,0.88)';
   ctx.beginPath();
   ctx.roundRect(x - w / 2, y - 13, w, 20, 6);
   ctx.fill();
-  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = 'rgba(122,90,42,0.65)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#2e3a34';
   ctx.fillText(text, x, y + 2);
 }
 
@@ -566,6 +569,38 @@ export function drawBeaconYard(ctx, cam, beacon, time) {
     ctx.fillStyle = '#ffe9a0';
     ctx.beginPath(); ctx.arc(end.x, end.y - 30 * z, 4.4 * z, 0, Math.PI * 2); ctx.fill();
   }
+  // A clothesline on two posts south-east of the cottage, clear of the
+  // road and the tower, with three cloths swaying: the keeper lives
+  // here, and the yard should say so. (The first version hung off the
+  // tower gap and read as a flag stuck on the road.)
+  const l1 = cam.toScreen(beacon.x + 118, beacon.y + 98);
+  const l2 = cam.toScreen(beacon.x + 176, beacon.y + 98);
+  ctx.strokeStyle = '#6b4a2c';
+  ctx.lineWidth = 2.6 * z;
+  ctx.beginPath();
+  ctx.moveTo(l1.x, l1.y); ctx.lineTo(l1.x, l1.y - 32 * z);
+  ctx.moveTo(l2.x, l2.y); ctx.lineTo(l2.x, l2.y - 32 * z);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(240,240,230,0.85)';
+  ctx.lineWidth = 1.6 * z;
+  ctx.beginPath();
+  ctx.moveTo(l1.x, l1.y - 32 * z);
+  ctx.quadraticCurveTo((l1.x + l2.x) / 2, l1.y - 24 * z, l2.x, l2.y - 32 * z);
+  ctx.stroke();
+  const clothCols = ['#d84b35', '#f4e8c8', '#2f6fb2'];
+  for (let i = 0; i < 3; i++) {
+    const t = 0.2 + i * 0.3;
+    const px = l1.x + (l2.x - l1.x) * t;
+    const py = l1.y - 32 * z + Math.sin(t * Math.PI) * 6.4 * z;
+    const sway = Math.sin((time || 0) * 2.2 + i * 1.7 + beacon.x) * 1.6 * z;
+    ctx.fillStyle = clothCols[i];
+    ctx.beginPath();
+    ctx.moveTo(px - 6.5 * z, py);
+    ctx.lineTo(px + 6.5 * z, py);
+    ctx.lineTo(px + 6.5 * z + sway, py + 14 * z);
+    ctx.lineTo(px - 6.5 * z + sway, py + 14 * z);
+    ctx.closePath(); ctx.fill();
+  }
   const fp = cam.toScreen(hx + 38, hy + 6);
   ctx.strokeStyle = '#6b4a2c';
   ctx.lineWidth = 3 * z;
@@ -605,6 +640,9 @@ export function drawBoat(ctx, cam, boat, time) {
   ctx.lineTo(s.x + 20 * z, s.y + 7 * z + bob);
   ctx.lineTo(s.x - 20 * z, s.y + 7 * z + bob);
   ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(70,44,18,0.8)';
+  ctx.lineWidth = 1.8 * z;
+  ctx.stroke();
   ctx.fillStyle = '#9c6b30';
   ctx.fillRect(s.x - 30 * z, s.y - 10 * z + bob, 60 * z, 5 * z);
   ctx.strokeStyle = '#6b4a2c';
@@ -647,6 +685,13 @@ export function drawSheep(ctx, cam, sheep, time) {
   ctx.arc(s.x - 10 * z, s.y - 6 * z, 9 * z, 0, Math.PI * 2);
   ctx.arc(s.x + 10 * z, s.y - 6 * z, 9 * z, 0, Math.PI * 2);
   ctx.fill();
+  // A soft wool outline and a shaded underside: the sheep stops being
+  // a white blob floating on the grass.
+  ctx.strokeStyle = 'rgba(168,152,118,0.85)';
+  ctx.lineWidth = 1.6 * z;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(190,175,145,0.5)';
+  ctx.beginPath(); ctx.ellipse(s.x, s.y - 3 * z, 13 * z, 4.6 * z, 0, 0, Math.PI); ctx.fill();
   ctx.fillStyle = '#4a3a38';
   ctx.beginPath(); ctx.ellipse(s.x + 16 * z, s.y - 8 * z + graze, 5.5 * z, 4.4 * z, 0.5, 0, Math.PI * 2); ctx.fill();
 }
@@ -702,4 +747,146 @@ export function drawStoneCircle(ctx, cam, time) {
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#ffd94d';
   ctx.beginPath(); ctx.arc(c.x + 8 * z, c.y - 59 * z + wave * 0.4, 3.2 * z, 0, Math.PI * 2); ctx.fill();
+}
+
+// A lone farmstead in the north-west meadow: cottage, kitchen garden,
+// haystacks and a fence. It gives the cover's empty grass a homestead
+// to rest the eye on, drawn in the same depth sort as the villages.
+export function drawFarmstead(ctx, cam, time) {
+  const fx = 1250, fy = 2450;
+  const z = cam.zoom;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#5a4632';
+  const s = cam.toScreen(fx, fy);
+  // Garden: three tilled rows east of the cottage, green sprout dots.
+  for (let r = 0; r < 3; r++) {
+    const g = cam.toScreen(fx + 95, fy - 34 + r * 34);
+    ctx.fillStyle = '#6d5136';
+    ctx.fillRect(g.x, g.y, 92 * z, 15 * z);
+    ctx.fillStyle = '#7d5f40';
+    ctx.fillRect(g.x, g.y, 92 * z, 4.5 * z);
+    ctx.fillStyle = '#7fae4c';
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath(); ctx.arc(g.x + (10 + i * 19) * z, g.y + 7 * z, 3.4 * z, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Fence along the south side with a gate gap.
+  ctx.strokeStyle = '#8a6b42';
+  ctx.lineWidth = 3 * z;
+  for (const [x0, x1] of [[-105, -18], [22, 78]]) {
+    const a = cam.toScreen(fx + x0, fy + 62), b = cam.toScreen(fx + x1, fy + 62);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - 9 * z); ctx.lineTo(b.x, b.y - 9 * z);
+    ctx.moveTo(a.x, a.y - 17 * z); ctx.lineTo(b.x, b.y - 17 * z);
+    ctx.stroke();
+    ctx.fillStyle = '#6b4a2c';
+    for (let i = 0; i <= 3; i++) {
+      const px = a.x + (b.x - a.x) * i / 3;
+      ctx.fillRect(px - 2 * z, a.y - 22 * z, 4 * z, 22 * z);
+    }
+    ctx.strokeStyle = '#8a6b42';
+  }
+  // Haystacks: gold cones with band lines, inside the fence on the
+  // cottage's south-west side. (The first placement stood them on the
+  // fence run itself, clipping through its rails.)
+  for (const [hx, hy] of [[-72, 36], [-36, 44]]) {
+    const h = cam.toScreen(fx + hx, fy + hy);
+    ctx.fillStyle = 'rgba(20,30,16,0.22)';
+    ctx.beginPath(); ctx.ellipse(h.x, h.y, 17 * z, 4.5 * z, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d9a83e';
+    ctx.beginPath();
+    ctx.moveTo(h.x, h.y - 34 * z); ctx.lineTo(h.x - 16 * z, h.y); ctx.lineTo(h.x + 16 * z, h.y);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#b8892e';
+    ctx.lineWidth = 2 * z;
+    ctx.beginPath();
+    ctx.moveTo(h.x - 10 * z, h.y - 11 * z); ctx.lineTo(h.x + 10 * z, h.y - 11 * z);
+    ctx.moveTo(h.x - 6 * z, h.y - 22 * z); ctx.lineTo(h.x + 6 * z, h.y - 22 * z);
+    ctx.stroke();
+  }
+  // The cottage: cream walls, red roof, chimney with a smoke curl,
+  // lit window and a door, on a soft ground shadow.
+  ctx.fillStyle = 'rgba(20,30,16,0.25)';
+  ctx.beginPath(); ctx.ellipse(s.x, s.y + 4 * z, 58 * z, 13 * z, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#efe3c2';
+  ctx.fillRect(s.x - 46 * z, s.y - 40 * z, 92 * z, 42 * z);
+  ctx.fillStyle = 'rgba(120,90,60,0.35)';
+  ctx.fillRect(s.x + 22 * z, s.y - 40 * z, 24 * z, 42 * z);
+  ctx.fillStyle = '#a34a32';
+  ctx.beginPath();
+  ctx.moveTo(s.x - 56 * z, s.y - 38 * z); ctx.lineTo(s.x, s.y - 74 * z); ctx.lineTo(s.x + 56 * z, s.y - 38 * z);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#84391f';
+  ctx.beginPath();
+  ctx.moveTo(s.x + 8 * z, s.y - 66 * z); ctx.lineTo(s.x + 56 * z, s.y - 38 * z); ctx.lineTo(s.x + 30 * z, s.y - 38 * z);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7d766b';
+  ctx.fillRect(s.x + 26 * z, s.y - 76 * z, 11 * z, 24 * z);
+  const puff = (time * 11) % 44;
+  ctx.fillStyle = 'rgba(235,235,235,' + (0.55 - puff * 0.01) + ')';
+  ctx.beginPath(); ctx.arc(s.x + 32 * z + puff * 0.4 * z, s.y - (84 + puff) * z, (6 + puff * 0.3) * z, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#6b4a2c';
+  ctx.fillRect(s.x - 10 * z, s.y - 26 * z, 19 * z, 28 * z);
+  ctx.fillStyle = '#ffd94d';
+  ctx.beginPath(); ctx.arc(s.x - 1 * z, s.y - 12 * z, 2.2 * z, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe95e';
+  ctx.fillRect(s.x - 34 * z, s.y - 32 * z, 13 * z, 12 * z);
+  ctx.strokeStyle = '#6b4a2c'; ctx.lineWidth = 1.6 * z;
+  ctx.strokeRect(s.x - 34 * z, s.y - 32 * z, 13 * z, 12 * z);
+  ctx.beginPath(); ctx.moveTo(s.x - 27.5 * z, s.y - 32 * z); ctx.lineTo(s.x - 27.5 * z, s.y - 20 * z); ctx.stroke();
+}
+
+// A beach umbrella and towel on the west sand: somebody's day off,
+// in the cover's shoreline strip.
+export function drawBeachUmbrella(ctx, cam) {
+  const s = cam.toScreen(420, 2500);
+  const z = cam.zoom;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#d84b35';
+  ctx.fillRect(s.x - 16 * z, s.y + 26 * z, 34 * z, 20 * z);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(s.x - 16 * z, s.y + 26 * z, 34 * z, 6 * z);
+  ctx.strokeStyle = '#6b4a2c';
+  ctx.lineWidth = 2.6 * z;
+  ctx.beginPath(); ctx.moveTo(s.x + 4 * z, s.y + 24 * z); ctx.lineTo(s.x + 1 * z, s.y - 8 * z); ctx.stroke();
+  ctx.fillStyle = '#e2543e';
+  ctx.beginPath();
+  ctx.moveTo(s.x + 1 * z, s.y - 30 * z);
+  ctx.quadraticCurveTo(s.x - 24 * z, s.y - 12 * z, s.x - 22 * z, s.y - 4 * z);
+  ctx.quadraticCurveTo(s.x - 8 * z, s.y - 10 * z, s.x + 1 * z, s.y - 5 * z);
+  ctx.quadraticCurveTo(s.x + 12 * z, s.y - 10 * z, s.x + 24 * z, s.y - 4 * z);
+  ctx.quadraticCurveTo(s.x + 22 * z, s.y - 14 * z, s.x + 1 * z, s.y - 30 * z);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(s.x + 1 * z, s.y - 30 * z);
+  ctx.quadraticCurveTo(s.x - 8 * z, s.y - 16 * z, s.x - 7 * z, s.y - 7 * z);
+  ctx.quadraticCurveTo(s.x - 2 * z, s.y - 9 * z, s.x + 1 * z, s.y - 5 * z);
+  ctx.quadraticCurveTo(s.x + 5 * z, s.y - 9 * z, s.x + 8 * z, s.y - 7 * z);
+  ctx.quadraticCurveTo(s.x + 7 * z, s.y - 16 * z, s.x + 1 * z, s.y - 30 * z);
+  ctx.fill();
+}
+
+// Sun-bleached bones in the dunes: a ribcage arc and a skull, the
+// desert's one storytelling prop, placed on the drive screenshot's road.
+export function drawDesertBones(ctx, cam) {
+  const s = cam.toScreen(6300, 2750);
+  const z = cam.zoom;
+  ctx.textAlign = 'center';
+  // Ribcage and spine only, drawn smaller and thinner than the first
+  // version: with a dot-eyed skull it read as a cartoon caterpillar.
+  ctx.strokeStyle = 'rgba(239,230,204,0.9)';
+  ctx.lineWidth = 3.2 * z;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.arc(s.x + (i * 17 - 26) * z, s.y + 10 * z, (19 - Math.abs(i - 2) * 2.4) * z, Math.PI * 1.18, Math.PI * 1.94);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(190,175,140,0.85)';
+  ctx.lineWidth = 2.4 * z;
+  ctx.beginPath(); ctx.moveTo(s.x - 40 * z, s.y + 9 * z); ctx.lineTo(s.x + 52 * z, s.y + 9 * z); ctx.stroke();
+  ctx.fillStyle = 'rgba(239,230,204,0.9)';
+  ctx.beginPath(); ctx.ellipse(s.x + 66 * z, s.y + 5 * z, 11 * z, 8 * z, 0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(203,189,151,0.9)';
+  ctx.beginPath(); ctx.ellipse(s.x + 66 * z, s.y + 11 * z, 6.5 * z, 3.6 * z, 0, 0, Math.PI * 2); ctx.fill();
 }

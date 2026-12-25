@@ -10,12 +10,14 @@ import { currentTarget, compassTo, questSummary } from './quests-beacons.js';
 // build read as debug overlays. Every HUD surface goes through here so
 // they all share one finished look.
 export function panel(ctx, x, y, w, h, alpha) {
-  ctx.fillStyle = 'rgba(12,18,24,' + (alpha === undefined ? 0.8 : alpha) + ')';
+  // Parchment plate with an ink-brown rule: the chart skin's chrome.
+  const a = alpha === undefined ? 0.94 : Math.max(alpha, 0.9);
+  ctx.fillStyle = 'rgba(243,232,208,' + a + ')';
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 10);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,217,77,0.45)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(96,68,30,0.9)';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 }
 
@@ -31,11 +33,11 @@ export function drawHud(ctx, state, now) {
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, w, state.view.h);
   panel(ctx, 14, 12, 560, 96);
-  ctx.fillStyle = '#ffd94d';
+  ctx.fillStyle = '#8a5a18';
   ctx.font = 'bold 21px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('BEACON POST — relight the 5 beacons', 28, 40);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#2e3a34';
   ctx.font = '16px system-ui, sans-serif';
   if (state.quest.done) {
     ctx.fillText('Quest complete! Final tally below.', 28, 66);
@@ -54,15 +56,15 @@ export function drawHud(ctx, state, now) {
 
 function drawCompass(ctx, state, target) {
   const cx = 616, cy = 60;
-  ctx.fillStyle = 'rgba(12,18,24,0.8)';
+  ctx.fillStyle = 'rgba(243,232,208,0.92)';
   ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,217,77,0.8)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = 'rgba(122,90,42,0.85)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#2e3a34';
   ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('N', cx, cy - 20);
   if (target) {
     const c = compassTo(state.player, target);
-    ctx.fillStyle = '#ffd94d';
+    ctx.fillStyle = '#c84a32';
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(c.angle) * 24, cy + Math.sin(c.angle) * 24);
     ctx.lineTo(cx + Math.cos(c.angle + 2.5) * 11, cy + Math.sin(c.angle + 2.5) * 11);
@@ -77,9 +79,9 @@ function drawHint(ctx, state) {
   // The panel is full height and its bottom corners are squared off
   // with a matching strip, so nothing peeks out below it.
   panel(ctx, 14, state.view.h - 46, state.view.w - 28, 46);
-  ctx.fillStyle = 'rgba(12,18,24,0.8)';
+  ctx.fillStyle = 'rgba(243,232,208,0.92)';
   ctx.fillRect(14, state.view.h - 10, state.view.w - 28, 10);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#2e3a34';
   ctx.font = '15px system-ui, sans-serif';
   ctx.textAlign = 'left';
   let hint = 'WASD / arrows: move · E: ride cart · M: map · Enter: light beacon / open cache';
@@ -93,11 +95,11 @@ function drawToast(ctx, state, w) {
   const text = state.quest.message;
   ctx.font = 'bold 24px system-ui, sans-serif';
   const tw = ctx.measureText(text).width + 84;
-  ctx.fillStyle = 'rgba(46,90,32,0.94)';
+  ctx.fillStyle = 'rgba(243,232,208,0.96)';
   ctx.beginPath();
   ctx.roundRect(w / 2 - tw / 2, 122, tw, 46, 10);
   ctx.fill();
-  ctx.strokeStyle = '#ffd94d';
+  ctx.strokeStyle = '#7a5a2a';
   ctx.lineWidth = 2.5;
   ctx.stroke();
   // A lit-lamp medallion at the left end: the milestone gets its icon.
@@ -111,20 +113,20 @@ function drawToast(ctx, state, w) {
   ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#c94f38';
   ctx.fillRect(mx - 5, my + 8, 10, 6);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#2e3a34';
   ctx.textAlign = 'center';
   ctx.fillText(text, w / 2 + 18, 153);
 }
 
 function drawWinPanel(ctx, state, sum) {
   const w = state.view.w, h = state.view.h;
-  ctx.fillStyle = 'rgba(14,20,26,0.9)';
+  ctx.fillStyle = 'rgba(243,232,208,0.95)';
   ctx.fillRect(w / 2 - 300, h / 2 - 110, 600, 220);
-  ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 3; ctx.strokeRect(w / 2 - 300, h / 2 - 110, 600, 220);
-  ctx.fillStyle = '#ffd94d';
+  ctx.strokeStyle = '#7a5a2a'; ctx.lineWidth = 3; ctx.strokeRect(w / 2 - 300, h / 2 - 110, 600, 220);
+  ctx.fillStyle = '#8a5a18';
   ctx.font = 'bold 32px system-ui, sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('THE ISLAND SHINES AGAIN!', w / 2, h / 2 - 58);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#2e3a34';
   ctx.font = 'bold 20px system-ui, sans-serif';
   ctx.fillText('Beacons ' + sum.beacons + '   Caches ' + sum.caches, w / 2, h / 2 - 8);
   ctx.fillText('Steps ' + sum.steps + '   Time ' + sum.time, w / 2, h / 2 + 30);
@@ -136,10 +138,10 @@ export function drawTitleSplash(ctx, state) {
   if (state.elapsed > 5 || state.shot) return;
   const w = state.view.w;
   panel(ctx, w / 2 - 330, 150, 660, 104, 0.66);
-  ctx.fillStyle = '#ffd94d';
+  ctx.fillStyle = '#8a5a18';
   ctx.font = 'bold 40px system-ui, sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('BEACON POST', w / 2, 196);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#2e3a34';
   ctx.font = '18px system-ui, sans-serif';
   ctx.fillText('You are the island messenger. Relight all 5 beacons — on foot or by sail cart.', w / 2, 228);
 }
@@ -159,7 +161,7 @@ export function drawBeaconChecklist(ctx, state) {
   const x = 14, y = 116, w = 252, rowH = 21;
   const h = 30 + BEACONS.length * rowH + 24;
   panel(ctx, x, y, w, h, 0.76);
-  ctx.fillStyle = '#ffd94d';
+  ctx.fillStyle = '#8a5a18';
   ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('QUEST — THE FIVE BEACONS', x + 12, y + 20);
@@ -167,16 +169,16 @@ export function drawBeaconChecklist(ctx, state) {
     const ry = y + 42 + i * rowH;
     const lit = state.quest.lit[b.id];
     const target = !state.quest.done && currentTarget(state.quest) === b;
-    ctx.fillStyle = lit ? '#ffe95e' : '#454b52';
+    ctx.fillStyle = lit ? '#d29a26' : '#8a8f7a';
     ctx.beginPath(); ctx.arc(x + 18, ry - 4, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = lit ? '#ffe95e' : '#ffffff';
+    ctx.strokeStyle = 'rgba(46,58,52,0.8)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = lit ? '#7c5410' : '#2e3a34';
     ctx.font = (target ? 'bold ' : '') + '14px system-ui, sans-serif';
     ctx.fillText(b.name + (lit ? ' — LIT' : target ? ' — NEXT' : ''), x + 32, ry);
   });
   const terrainHere = terrainAt(state.player.x, state.player.y, 7);
   const zone = ZONE_NAMES[terrainHere] || 'the island';
-  ctx.fillStyle = '#d6e8f5';
+  ctx.fillStyle = '#47584c';
   ctx.font = 'bold 12.5px system-ui, sans-serif';
   ctx.fillText('You are ' + (terrainHere === 'road' ? 'on ' : 'in ') + zone, x + 12, y + h - 8);
 }

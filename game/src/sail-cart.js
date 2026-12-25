@@ -53,6 +53,18 @@ export function drawCart(ctx, cam, cart, withDriver, time) {
   ctx.lineTo(s.x + 3 * z, s.y - 14 * z);
   ctx.lineTo(s.x + (44 * cart.face) * z + sway, s.y - 14 * z);
   ctx.closePath(); ctx.fill();
+  // Sail outline and a shaded foot, so the canvas reads as cloth with
+  // an edge, not a paper cut-out.
+  ctx.strokeStyle = 'rgba(146,118,74,0.75)';
+  ctx.lineWidth = 1.7 * z;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(190,160,105,0.5)';
+  ctx.beginPath();
+  ctx.moveTo(s.x + 3 * z, s.y - 14 * z);
+  ctx.lineTo(s.x + (44 * cart.face) * z + sway, s.y - 14 * z);
+  ctx.lineTo(s.x + (30 * cart.face) * z + sway, s.y - 24 * z);
+  ctx.lineTo(s.x + 3 * z, s.y - 24 * z);
+  ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#d84b35';
   ctx.beginPath();
   ctx.moveTo(s.x + 3 * z, s.y - 90 * z); ctx.lineTo(s.x + 20 * cart.face * z, s.y - 78 * z); ctx.lineTo(s.x + 3 * z, s.y - 66 * z); ctx.closePath(); ctx.fill();
@@ -114,9 +126,24 @@ export function drawCart(ctx, cam, cart, withDriver, time) {
     ctx.beginPath(); ctx.arc(s.x + wx * z, s.y + 2 * z, 3 * z, 0, Math.PI * 2); ctx.fill();
   }
   if (withDriver) {
+    // The seated driver gets the same treatment as the walking
+    // messenger: shaded coat side, outline, red scarf and straw hat —
+    // he used to stay a flat blue block while his walking self was lit.
     ctx.fillStyle = '#2f6fb2';
     ctx.fillRect(s.x - 8 * z, s.y - 38 * z, 16 * z, 20 * z);
+    ctx.fillStyle = 'rgba(18,48,86,0.45)';
+    ctx.fillRect(s.x + 3 * z, s.y - 38 * z, 5 * z, 20 * z);
+    ctx.strokeStyle = 'rgba(16,36,64,0.65)';
+    ctx.lineWidth = 1.4 * z;
+    ctx.strokeRect(s.x - 8 * z, s.y - 38 * z, 16 * z, 20 * z);
+    ctx.fillStyle = '#d84b35';
+    ctx.fillRect(s.x - 8 * z, s.y - 41 * z, 16 * z, 4.4 * z);
     ctx.fillStyle = '#f2c79b';
     ctx.beginPath(); ctx.arc(s.x, s.y - 45 * z, 7.5 * z, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8b13a';
+    ctx.fillRect(s.x - 8.5 * z, s.y - 52 * z, 17 * z, 5 * z);
+    ctx.fillRect(s.x - 3.4 * z, s.y - 57 * z, 9.5 * z, 5.5 * z);
+    ctx.fillStyle = '#c94f38';
+    ctx.fillRect(s.x - 3.4 * z, s.y - 53 * z, 9.5 * z, 2.4 * z);
   }
 }

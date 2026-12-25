@@ -15,6 +15,13 @@ function mapPoint(rect, wx, wy) {
 }
 
 export function paintMapBase(ctx, rect, seed, step) {
+  // Clip to the chart rect: the last row and column of sampled cells
+  // paint past the frame by up to a cell, which read as the map leaking
+  // out of its border.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(rect.x, rect.y, rect.w, rect.h);
+  ctx.clip();
   for (let wy = 0; wy < WORLD_H; wy += step) {
     for (let wx = 0; wx < WORLD_W; wx += step) {
       const t = terrainAt(wx + step / 2, wy + step / 2, seed);
@@ -25,7 +32,7 @@ export function paintMapBase(ctx, rect, seed, step) {
       // chart's shallows ring the island the same way.
       if (t === 'water') {
         const d = islandDistance(wx + step / 2, wy + step / 2);
-        ctx.fillStyle = d < 1.05 ? '#3f88ba' : d < 1.14 ? '#3578ad' : TERRAIN_COLORS.water;
+        ctx.fillStyle = d < 1.025 ? '#5a929d' : d < 1.09 ? '#3e7a8c' : d < 1.3 ? '#2f687f' : TERRAIN_COLORS.water;
       } else {
         // Road cells take their underlying biome, exactly as the world
         // painter does — a fixed grass fill stamped green dashes along
@@ -45,22 +52,23 @@ export function paintMapBase(ctx, rect, seed, step) {
     });
     ctx.stroke();
   }
+  ctx.restore();
 }
 
 export function drawMinimap(ctx, state, seed) {
   const rect = { x: state.view.w - 208, y: 12, w: 192, h: 144 };
   // Same rounded gold-edged panel as the rest of the HUD, so the corner
   // map stops looking like a sharp black box pasted over the world.
-  ctx.fillStyle = 'rgba(12,18,24,0.8)';
+  ctx.fillStyle = 'rgba(243,232,208,0.92)';
   ctx.beginPath();
   ctx.roundRect(rect.x - 6, rect.y - 6, rect.w + 12, rect.h + 26, 10);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,217,77,0.45)';
+  ctx.strokeStyle = 'rgba(122,90,42,0.8)';
   ctx.lineWidth = 1.2;
   ctx.stroke();
   paintMapBase(ctx, rect, seed, 240);
   drawMapMarks(ctx, rect, state, true);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#2e3a34';
   ctx.font = 'bold 11px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('MINI MAP — press M', rect.x, rect.y + rect.h + 15);
@@ -113,7 +121,7 @@ export function drawMapMarks(ctx, rect, state, small) {
 
 export function drawFullMap(ctx, state, seed) {
   const w = state.view.w, h = state.view.h;
-  ctx.fillStyle = 'rgb(10,16,22)';
+  ctx.fillStyle = 'rgb(22,50,62)';
   ctx.fillRect(0, 0, w, h);
   const rect = { x: Math.max(30, w / 2 - 470), y: 74, w: Math.min(940, w - 60), h: 0 };
   rect.h = rect.w * (5760 / 7680);
@@ -122,7 +130,27 @@ export function drawFullMap(ctx, state, seed) {
   ctx.font = 'bold 30px system-ui, sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('ISLAND MAP — Beacon Post', w / 2, 44);
   paintMapBase(ctx, rect, seed, 110);
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+  // Double chart frame: a white rule and a gold rule inside it, the way
+  // a printed chart is bordered — the single 1px line read as a debug box.
+  ctx.strokeStyle = '#f1e5cc'; ctx.lineWidth = 2; ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+  ctx.strokeStyle = '#c47f4b'; ctx.lineWidth = 1.4;
+  ctx.strokeRect(rect.x + 5, rect.y + 5, rect.w - 10, rect.h - 10);
+  // A sea serpent in the south-west water, because old charts have one:
+  // three humps, a neck and a head, drawn in the wave-mark style.
+  const serp = mapPoint(rect, 620, 5050);
+  ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(serp.x + i * 17, serp.y, 8.5, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(serp.x + 44, serp.y + 1);
+  ctx.quadraticCurveTo(serp.x + 54, serp.y - 12, serp.x + 62, serp.y - 13);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.72)';
+  ctx.beginPath(); ctx.arc(serp.x + 64, serp.y - 12, 3.2, 0, Math.PI * 2); ctx.fill();
   // Target ring first, marks and labels over it: the ring used to be
   // stroked after the labels and cut straight through the target's name.
   const target = BEACONS.find((b) => !state.quest.lit[b.id]);
@@ -195,7 +223,7 @@ export function drawFullMapExtras(ctx, rect, state) {
   }
   // North arrow, top-right inside the frame.
   const nx = rect.x + rect.w - 26, ny = rect.y + 34;
-  ctx.fillStyle = '#ffd94d';
+  ctx.fillStyle = '#f6b94e';
   ctx.beginPath(); ctx.moveTo(nx, ny - 16); ctx.lineTo(nx - 8, ny + 8); ctx.lineTo(nx + 8, ny + 8); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 13px system-ui, sans-serif';
@@ -217,6 +245,6 @@ export function drawFullMapExtras(ctx, rect, state) {
   // Progress stamp, bottom-right inside the frame.
   ctx.textAlign = 'right';
   ctx.font = 'bold 14px system-ui, sans-serif';
-  ctx.fillStyle = '#ffd94d';
+  ctx.fillStyle = '#f6b94e';
   ctx.fillText('Beacons lit: ' + state.quest.litCount + ' / 5 · Caches: ' + state.caches.foundCount + ' / 12', rect.x + rect.w - 14, rect.y + rect.h - 12);
 }
