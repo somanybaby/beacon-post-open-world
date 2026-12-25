@@ -54,54 +54,66 @@ export function nearestRoadPoint(x, y) {
   return best;
 }
 
+function buildCurvedRoad(line, roadIndex) {
+  const out = [], n = line.length;
+  const pins = [[1790, 3150], [5550, 2935], [4350, 3250]];
+  const nearPin = (x, y) => Math.min(1, ...pins.map(([px, py]) => Math.max(0, (Math.hypot(x - px, y - py) - 45) / 175)));
+  for (let i = 0; i + 1 < n; i++) {
+    const p0 = line[Math.max(0, i - 1)], p1 = line[i], p2 = line[i + 1], p3 = line[Math.min(n - 1, i + 2)];
+    const segLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
+    const steps = Math.max(10, Math.ceil(segLen / 55));
+    const nx = -(p2[1] - p1[1]) / segLen, ny = (p2[0] - p1[0]) / segLen;
+    const amp = segLen > 380 ? Math.min(24, segLen * 0.028) * (((roadIndex * 7 + i * 3) % 2 === 0) ? 1 : -1) : 0;
+    const freq = segLen > 850 ? 2 : 1;
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps, t2 = t * t, t3 = t2 * t;
+      let x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      let y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      if (amp) { const w = Math.sin(t * Math.PI * freq) * Math.sin(t * Math.PI) * amp * nearPin(x, y); x += nx * w; y += ny * w; }
+      out.push([x, y]);
+    }
+  }
+  out.push(line[n - 1]);
+  return out;
+}
+
+export const CURVED_ROADS = ROADS.map((line, idx) => buildCurvedRoad(line, idx));
+
+export function distanceToCurvedRoad(x, y) {
+  let best = Infinity;
+  for (const line of CURVED_ROADS) {
+    for (let i = 0; i + 1 < line.length; i++) best = Math.min(best, distanceToSegment(x, y, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]));
+  }
+  return best;
+}
+
 export function drawRoads(ctx, cam) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  // A wide translucent shoulder first, so the road's edge feathers
-  // into whatever ground it crosses instead of meeting it in a hard
-  // colour collision; then the casing and the surface over it.
-  for (const pass of [{ w: 76, c: 'rgba(154,95,54,0.32)' }, { w: 58, c: '#9a5f36' }, { w: 46, c: '#c47f4b' }]) {
-    ctx.strokeStyle = pass.c;
-    ctx.lineWidth = pass.w * cam.zoom;
+  const z = cam.zoom;
+  const traceRoads = () => {
     ctx.beginPath();
-    for (const line of ROADS) {
+    for (const line of CURVED_ROADS) {
       line.forEach((p, i) => {
         const s = cam.toScreen(p[0], p[1]);
         if (i === 0) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y);
       });
     }
     ctx.stroke();
-  }
-  // Wheel ruts and a worn centre line: two darker tracks with a dashed
-  // pale middle, so the road surface has grain instead of flat paint.
-  ctx.strokeStyle = 'rgba(122,90,50,0.55)';
-  ctx.lineWidth = 3 * cam.zoom;
-  for (const off of [-11, 11]) {
-    ctx.beginPath();
-    for (const line of ROADS) {
-      for (let i = 0; i + 1 < line.length; i++) {
-        const [ax, ay] = line[i], [bx, by] = line[i + 1];
-        const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
-        const ox = -dy / len * off, oy = dx / len * off;
-        const s1 = cam.toScreen(ax + ox, ay + oy), s2 = cam.toScreen(bx + ox, by + oy);
-        ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y);
-      }
-    }
-    ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(255,240,200,0.4)';
-  ctx.lineWidth = 2.4 * cam.zoom;
-  ctx.setLineDash([16 * cam.zoom, 30 * cam.zoom]);
-  ctx.beginPath();
-  for (const line of ROADS) {
-    line.forEach((p, i) => {
-      const s = cam.toScreen(p[0], p[1]);
-      if (i === 0) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y);
-    });
-  }
-  ctx.stroke();
-  ctx.setLineDash([]);
+  };
+  ctx.strokeStyle = 'rgba(116,96,46,0.22)'; ctx.lineWidth = 30 * z; traceRoads();
+  ctx.save(); ctx.translate(1.8 * z, 1.8 * z);
+  ctx.strokeStyle = 'rgba(26,48,28,0.24)'; ctx.lineWidth = 24 * z; traceRoads();
+  ctx.restore();
+  ctx.strokeStyle = '#634c29'; ctx.lineWidth = 23.2 * z; traceRoads();
+  ctx.strokeStyle = '#d79058'; ctx.lineWidth = 19.6 * z; traceRoads();
+  ctx.save(); ctx.translate(-2.4 * z, -1.8 * z);
+  ctx.strokeStyle = 'rgba(248,210,152,0.36)'; ctx.lineWidth = 6.2 * z; traceRoads();
+  ctx.restore();
+  ctx.save(); ctx.translate(2.6 * z, 2.0 * z);
+  ctx.strokeStyle = 'rgba(158,92,46,0.32)'; ctx.lineWidth = 4.4 * z; traceRoads();
+  ctx.restore();
   ctx.restore();
 }
 
@@ -113,7 +125,7 @@ export function drawRoadDressing(ctx, cam) {
   const view = cam.viewRect();
   const z = cam.zoom;
   ctx.textAlign = 'center';
-  ROADS.forEach((line, ri) => {
+  CURVED_ROADS.forEach((line, ri) => {
     let carry = (ri * 170) % 430;
     let step = ri;
     for (let i = 0; i + 1 < line.length; i++) {
@@ -124,8 +136,9 @@ export function drawRoadDressing(ctx, cam) {
       for (let d = 430 - carry; d < len; d += 430) {
         step++;
         const side = step % 2 ? 1 : -1;
-        const px = ax + ux * d - uy * 54 * side;
-        const py = ay + uy * d + ux * 54 * side;
+        const px = ax + ux * d - uy * 27 * side;
+        const py = ay + uy * d + ux * 27 * side;
+        if (Math.hypot(px - 4350, py - 3250) < 540) continue;
         if (px < view.x - 90 || px > view.x + view.w + 90 || py < view.y - 120 || py > view.y + view.h + 60) continue;
         const s = cam.toScreen(px, py);
         ctx.fillStyle = 'rgba(20,30,16,0.25)';
@@ -144,10 +157,10 @@ export function drawRoadDressing(ctx, cam) {
           ctx.fillStyle = '#ffe9a0';
           ctx.beginPath(); ctx.arc(s.x, s.y - 45 * z, 5.5 * z, 0, Math.PI * 2); ctx.fill();
         } else {
-          // A pair of edge stones, one weathered lighter.
-          ctx.fillStyle = '#8d8578';
+          // A pair of edge stones in the cool slate rock palette.
+          ctx.fillStyle = '#467065';
           ctx.beginPath(); ctx.ellipse(s.x - 6 * z, s.y - 3 * z, 7 * z, 5 * z, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#a39a8a';
+          ctx.fillStyle = '#92b097';
           ctx.beginPath(); ctx.ellipse(s.x + 6 * z, s.y - 2 * z, 5.5 * z, 4 * z, 0, 0, Math.PI * 2); ctx.fill();
         }
       }

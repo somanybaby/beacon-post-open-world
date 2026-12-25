@@ -12,13 +12,17 @@ import { currentTarget, compassTo, questSummary } from './quests-beacons.js';
 export function panel(ctx, x, y, w, h, alpha) {
   // Parchment plate with an ink-brown rule: the chart skin's chrome.
   const a = alpha === undefined ? 0.94 : Math.max(alpha, 0.9);
-  ctx.fillStyle = 'rgba(243,232,208,' + a + ')';
+  ctx.fillStyle = 'rgba(8,30,24,0.18)'; ctx.beginPath(); ctx.roundRect(x + 2, y + 3, w, h, 10); ctx.fill();
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, 'rgba(248,240,216,' + a + ')'); g.addColorStop(1, 'rgba(235,221,186,' + a + ')');
+  ctx.fillStyle = g;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 10);
   ctx.fill();
   ctx.strokeStyle = 'rgba(96,68,30,0.9)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
+  if (h > 28 && w > 40) { ctx.strokeStyle = 'rgba(156,118,58,0.34)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.roundRect(x + 3.5, y + 3.5, w - 7, h - 7, 7); ctx.stroke(); }
 }
 
 export function drawHud(ctx, state, now) {
@@ -33,8 +37,8 @@ export function drawHud(ctx, state, now) {
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, w, state.view.h);
   panel(ctx, 14, 12, 560, 96);
-  ctx.fillStyle = '#8a5a18';
-  ctx.font = 'bold 21px system-ui, sans-serif';
+  ctx.fillStyle = '#7c4f14';
+  ctx.font = 'bold 21px Georgia, "Liberation Serif", serif';
   ctx.textAlign = 'left';
   ctx.fillText('BEACON POST — relight the 5 beacons', 28, 40);
   ctx.fillStyle = '#2e3a34';
@@ -59,17 +63,17 @@ function drawCompass(ctx, state, target) {
   ctx.fillStyle = 'rgba(243,232,208,0.92)';
   ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = 'rgba(122,90,42,0.85)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = 'rgba(156,118,58,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#2e3a34';
-  ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('N', cx, cy - 20);
+  ctx.font = 'bold 12px Georgia, "Liberation Serif", serif'; ctx.textAlign = 'center';
+  ctx.fillText('N', cx, cy - 19);
   if (target) {
-    const c = compassTo(state.player, target);
+    const c = compassTo(state.player, target), cos = Math.cos(c.angle), sin = Math.sin(c.angle);
     ctx.fillStyle = '#c84a32';
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(c.angle) * 24, cy + Math.sin(c.angle) * 24);
-    ctx.lineTo(cx + Math.cos(c.angle + 2.5) * 11, cy + Math.sin(c.angle + 2.5) * 11);
-    ctx.lineTo(cx + Math.cos(c.angle - 2.5) * 11, cy + Math.sin(c.angle - 2.5) * 11);
-    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + cos * 23, cy + sin * 23); ctx.lineTo(cx - sin * 5.2, cy + cos * 5.2); ctx.lineTo(cx + sin * 5.2, cy - cos * 5.2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#244642';
+    ctx.beginPath(); ctx.moveTo(cx - cos * 15, cy - sin * 15); ctx.lineTo(cx - sin * 4.5, cy + cos * 4.5); ctx.lineTo(cx + sin * 4.5, cy - cos * 4.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e8ba46'; ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
   }
 }
 
@@ -93,7 +97,7 @@ function drawHint(ctx, state) {
 
 function drawToast(ctx, state, w) {
   const text = state.quest.message;
-  ctx.font = 'bold 24px system-ui, sans-serif';
+  ctx.font = 'bold 23px Georgia, "Liberation Serif", serif';
   const tw = ctx.measureText(text).width + 84;
   ctx.fillStyle = 'rgba(243,232,208,0.96)';
   ctx.beginPath();

@@ -4,9 +4,9 @@
 // matches the island, which is one of the judging criteria. The full map
 // shows roads, beacons (lit gold, dark grey), caches, villages and you.
 
-import { WORLD_W, WORLD_H, terrainAt, biomeAt, islandDistance } from './world-island.js';
-import { ROADS } from './roads-and-routes.js';
-import { TERRAIN_COLORS } from './terrain-paint.js';
+import { WORLD_W, WORLD_H, biomeAt, hash2, LAKE, SNOW_PEAK, VOLCANO } from './world-island.js';
+import { CURVED_ROADS } from './roads-and-routes.js';
+import { TERRAIN_COLORS, renderTerrainCanvas } from './terrain-paint.js';
 import { BEACONS, VILLAGES, SET_PIECES } from './landmarks.js';
 import { CACHES } from './supply-caches.js';
 
@@ -14,44 +14,103 @@ function mapPoint(rect, wx, wy) {
   return { x: rect.x + (wx / WORLD_W) * rect.w, y: rect.y + (wy / WORLD_H) * rect.h };
 }
 
+const chartCache = new Map();
+
+function getChartCanvas(seed) {
+  const s = seed || 7;
+  if (chartCache.has(s)) return chartCache.get(s);
+  const W = 800, H = 600, sx = WORLD_W / W, sy = WORLD_H / H;
+  const canvas = renderTerrainCanvas(s, W, H);
+  const ctx = canvas.getContext('2d');
+  const rx = W * 0.47, ry = H * 0.46;
+  // Subtle nautical rhumb lines & crisp bathymetric/surf contour rings.
+  ctx.strokeStyle = 'rgba(186,232,220,0.09)'; ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    ctx.moveTo(W * 0.5 + Math.cos(a) * 310, H * 0.5 + Math.sin(a) * 235);
+    ctx.lineTo(W * 0.5 + Math.cos(a) * 580, H * 0.5 + Math.sin(a) * 440);
+  }
+  ctx.stroke();
+  const ring = (d, col, lw, dash) => {
+    ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw;
+    if (dash) ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.ellipse(W * 0.5, H * 0.5, rx * d, ry * d, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  };
+  ring(1.30, 'rgba(188,232,220,0.30)', 1.1); ring(1.09, 'rgba(218,244,228,0.42)', 1.2);
+  ring(1.025, 'rgba(228,248,234,0.50)', 1.3); ring(1.003, 'rgba(244,247,200,0.94)', 2.3);
+  ring(1.000, 'rgba(18,54,44,0.54)', 1.05); ring(1.012, 'rgba(212,240,212,0.62)', 1.0, [10, 6, 4, 8]);
+  ring(0.930, 'rgba(24,56,34,0.58)', 1.25);
+  // Central lake shoreline & foam ring.
+  const lx = (LAKE.x / WORLD_W) * W, ly = (LAKE.y / WORLD_H) * H, lrx = (LAKE.r / WORLD_W) * W, lry = (LAKE.r / WORLD_H) * H;
+  ctx.strokeStyle = '#f6e0a4'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.ellipse(lx, ly, lrx, lry, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(18,54,42,0.55)'; ctx.lineWidth = 1.0; ctx.stroke();
+  ctx.strokeStyle = 'rgba(244,247,200,0.82)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(lx, ly, lrx - 2, lry - 2, 0, 0, Math.PI * 2); ctx.stroke();
+  // Miniature alpine snow ridges & offshore sea-stacks.
+  for (const [rwx, rwy, rsc] of [[3450, 740, 1.1], [3620, 620, 1.2], [4120, 670, 1.15], [4280, 880, 1.05], [3520, 1080, 0.9], [4180, 1110, 0.95]]) {
+    const px = (rwx / WORLD_W) * W, py = (rwy / WORLD_H) * H;
+    ctx.fillStyle = '#fbf7d8'; ctx.beginPath(); ctx.moveTo(px - 10 * rsc, py + 2); ctx.lineTo(px - 1, py - 11 * rsc); ctx.lineTo(px + 1, py + 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7ea89d'; ctx.beginPath(); ctx.moveTo(px - 1, py - 11 * rsc); ctx.lineTo(px + 10 * rsc, py + 2); ctx.lineTo(px + 1, py + 2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(18,52,46,0.58)'; ctx.lineWidth = 0.75; ctx.beginPath(); ctx.moveTo(px - 10 * rsc, py + 2); ctx.lineTo(px - 1, py - 11 * rsc); ctx.lineTo(px + 10 * rsc, py + 2); ctx.stroke();
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.28, dist = 1.09 + hash2(i, 91, s) * 0.22;
+    const ox = W * 0.5 + Math.cos(a) * rx * dist, oy = H * 0.5 + Math.sin(a) * ry * dist;
+    if (ox < 18 || ox > W - 18 || oy < 18 || oy > H - 18) continue;
+    ctx.strokeStyle = 'rgba(244,247,200,0.62)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(ox, oy + 1, 7.5, 3.2, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#467065'; ctx.beginPath(); ctx.moveTo(ox - 4.5, oy + 1); ctx.lineTo(ox - 1, oy - 4); ctx.lineTo(ox + 4.5, oy + 1); ctx.closePath(); ctx.fill();
+  }
+  // Miniature Y-sorted dark spruce forest tapestry across forest zones.
+  const mini = [];
+  for (let gy = 0; gy < H; gy += 5.5) {
+    for (let gx = 0; gx < W; gx += 5.5) {
+      const h1 = hash2(Math.round(gx * 2), Math.round(gy * 2), s + 61);
+      if (h1 < 0.20) continue;
+      const h2 = hash2(Math.round(gy * 2) + 11, Math.round(gx * 2) + 5, s + 67);
+      const px = gx + h1 * 5, py = gy + h2 * 5;
+      if (biomeAt(px * sx, py * sy, s) === 'forest') mini.push({ x: px, y: py, sc: 0.78 + h2 * 0.44 });
+    }
+  }
+  mini.sort((a, b) => a.y - b.y);
+  for (const tr of mini) {
+    const tw = 3.6 * tr.sc, th = 8.6 * tr.sc;
+    ctx.fillStyle = '#244d31'; ctx.beginPath(); ctx.moveTo(tr.x, tr.y - th); ctx.lineTo(tr.x - tw, tr.y); ctx.lineTo(tr.x, tr.y + 0.8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#03231b'; ctx.beginPath(); ctx.moveTo(tr.x, tr.y - th); ctx.lineTo(tr.x, tr.y + 0.8); ctx.lineTo(tr.x + tw, tr.y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(6,28,22,0.78)'; ctx.lineWidth = 0.65; ctx.beginPath(); ctx.moveTo(tr.x - tw, tr.y); ctx.lineTo(tr.x, tr.y - th); ctx.lineTo(tr.x + tw, tr.y); ctx.stroke();
+  }
+  // Miniature Snow Peak & Old Volcano relief landmarks on the chart.
+  const spx = (SNOW_PEAK.x / WORLD_W) * W, spy = (SNOW_PEAK.y / WORLD_H) * H;
+  ctx.fillStyle = '#92b097'; ctx.beginPath(); ctx.moveTo(spx - 22, spy + 5); ctx.lineTo(spx - 2, spy - 30); ctx.lineTo(spx + 2, spy + 5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#194648'; ctx.beginPath(); ctx.moveTo(spx - 2, spy - 30); ctx.lineTo(spx + 22, spy + 5); ctx.lineTo(spx + 2, spy + 5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f9f4ce'; ctx.beginPath(); ctx.moveTo(spx - 13, spy - 11); ctx.lineTo(spx - 2, spy - 30); ctx.lineTo(spx + 1, spy - 9); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#68988c'; ctx.beginPath(); ctx.moveTo(spx - 2, spy - 30); ctx.lineTo(spx + 12, spy - 10); ctx.lineTo(spx + 1, spy - 9); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#0a2a24'; ctx.lineWidth = 1.05; ctx.beginPath(); ctx.moveTo(spx - 22, spy + 5); ctx.lineTo(spx - 2, spy - 30); ctx.lineTo(spx + 22, spy + 5); ctx.closePath(); ctx.stroke();
+  const vpx = (VOLCANO.x / WORLD_W) * W, vpy = (VOLCANO.y / WORLD_H) * H;
+  ctx.fillStyle = '#3d5854'; ctx.beginPath(); ctx.moveTo(vpx - 23, vpy + 5); ctx.lineTo(vpx - 7, vpy - 20); ctx.lineTo(vpx + 2, vpy + 5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#172b2e'; ctx.beginPath(); ctx.moveTo(vpx - 7, vpy - 20); ctx.lineTo(vpx + 7, vpy - 20); ctx.lineTo(vpx + 23, vpy + 5); ctx.lineTo(vpx + 2, vpy + 5); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#091d1e'; ctx.lineWidth = 1.05; ctx.beginPath(); ctx.moveTo(vpx - 23, vpy + 5); ctx.lineTo(vpx - 7, vpy - 20); ctx.lineTo(vpx + 7, vpy - 20); ctx.lineTo(vpx + 23, vpy + 5); ctx.closePath(); ctx.stroke();
+  ctx.strokeStyle = '#ff6a26'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(vpx - 3, vpy - 19); ctx.lineTo(vpx - 10, vpy - 4); ctx.moveTo(vpx + 3, vpy - 19); ctx.lineTo(vpx + 9, vpy - 5); ctx.stroke();
+  ctx.fillStyle = '#ff421a'; ctx.beginPath(); ctx.ellipse(vpx, vpy - 20, 7.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.ellipse(vpx, vpy - 20, 3.4, 1.3, 0, 0, Math.PI * 2); ctx.fill();
+  // Curved terracotta trails with dark earth-ink border.
+  for (const [col, lw] of [['#5d4726', 4.6], ['#d79058', 2.8]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const line of CURVED_ROADS) line.forEach((p, i) => { const x = (p[0] / WORLD_W) * W, y = (p[1] / WORLD_H) * H; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.stroke();
+  }
+  chartCache.set(s, canvas);
+  return canvas;
+}
+
 export function paintMapBase(ctx, rect, seed, step) {
-  // Clip to the chart rect: the last row and column of sampled cells
-  // paint past the frame by up to a cell, which read as the map leaking
-  // out of its border.
   ctx.save();
   ctx.beginPath();
   ctx.rect(rect.x, rect.y, rect.w, rect.h);
   ctx.clip();
-  for (let wy = 0; wy < WORLD_H; wy += step) {
-    for (let wx = 0; wx < WORLD_W; wx += step) {
-      const t = terrainAt(wx + step / 2, wy + step / 2, seed);
-      const p = mapPoint(rect, wx, wy);
-      // Roads are stroked as lines over the base; painting sampled road
-      // cells as blocks left disconnected brown squares off the lines.
-      // Water is depth-tinted exactly as the world paints it, so the
-      // chart's shallows ring the island the same way.
-      if (t === 'water') {
-        const d = islandDistance(wx + step / 2, wy + step / 2);
-        ctx.fillStyle = d < 1.025 ? '#4a8595' : d < 1.09 ? '#2f6a80' : d < 1.3 ? '#235a72' : TERRAIN_COLORS.water;
-      } else {
-        // Road cells take their underlying biome, exactly as the world
-        // painter does — a fixed grass fill stamped green dashes along
-        // every road crossing the desert and the rock field.
-        ctx.fillStyle = TERRAIN_COLORS[t === 'road' ? biomeAt(wx + step / 2, wy + step / 2, seed) : t];
-      }
-      ctx.fillRect(p.x, p.y, rect.w * step / WORLD_W + 1, rect.h * step / WORLD_H + 1);
-    }
-  }
-  ctx.strokeStyle = '#a8845a';
-  ctx.lineWidth = Math.max(1.5, rect.w / 300);
-  for (const line of ROADS) {
-    ctx.beginPath();
-    line.forEach((pt, i) => {
-      const p = mapPoint(rect, pt[0], pt[1]);
-      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-    });
-    ctx.stroke();
-  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(getChartCanvas(seed), rect.x, rect.y, rect.w, rect.h);
   ctx.restore();
 }
 
@@ -67,6 +126,7 @@ export function drawMinimap(ctx, state, seed) {
   ctx.lineWidth = 1.2;
   ctx.stroke();
   paintMapBase(ctx, rect, seed, 240);
+  ctx.strokeStyle = 'rgba(92,67,32,0.65)'; ctx.lineWidth = 1.1; ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
   drawMapMarks(ctx, rect, state, true);
   ctx.fillStyle = '#2e3a34';
   ctx.font = 'bold 11px system-ui, sans-serif';
@@ -121,14 +181,14 @@ export function drawMapMarks(ctx, rect, state, small) {
 
 export function drawFullMap(ctx, state, seed) {
   const w = state.view.w, h = state.view.h;
-  ctx.fillStyle = 'rgb(22,50,62)';
+  ctx.fillStyle = '#044a58';
   ctx.fillRect(0, 0, w, h);
   const rect = { x: Math.max(30, w / 2 - 470), y: 74, w: Math.min(940, w - 60), h: 0 };
   rect.h = rect.w * (5760 / 7680);
   if (rect.y + rect.h > h - 60) { rect.h = h - 134; rect.w = rect.h * (7680 / 5760); rect.x = w / 2 - rect.w / 2; }
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 30px system-ui, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('ISLAND MAP — Beacon Post', w / 2, 44);
+  ctx.fillStyle = '#f8eed0';
+  ctx.font = 'bold 28px Georgia, "Liberation Serif", serif'; ctx.textAlign = 'center';
+  ctx.fillText('ISLAND CHART — Beacon Post', w / 2, 44);
   paintMapBase(ctx, rect, seed, 110);
   // Double chart frame: a white rule and a gold rule inside it, the way
   // a printed chart is bordered — the single 1px line read as a debug box.
@@ -175,7 +235,7 @@ export function drawFullMapExtras(ctx, rect, state) {
   // Region names lettered across the land, and wave marks in the sea:
   // the chart reads like a chart, not a pixel oval in a dark frame.
   ctx.textAlign = 'center';
-  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.font = 'bold 14px Georgia, "Liberation Serif", serif';
   ctx.fillStyle = 'rgba(30,50,30,0.55)';
   const regions = [
     // Snow Cap sits west of the beacon road so the road line and the
@@ -189,7 +249,12 @@ export function drawFullMapExtras(ctx, rect, state) {
   ];
   for (const [name, wx, wy, col] of regions) {
     const p = mapPoint(rect, wx, wy);
-    ctx.fillStyle = col || 'rgba(30,50,30,0.55)';
+    // A pale halo first: region names cross dark forest and bright
+    // snow alike, and the dark stamp alone vanished on the woods.
+    ctx.strokeStyle = col ? 'rgba(10,32,30,0.75)' : 'rgba(244,240,220,0.75)';
+    ctx.lineWidth = 3;
+    ctx.strokeText(name, p.x, p.y);
+    ctx.fillStyle = col ? 'rgba(248,238,210,0.88)' : 'rgba(24,52,32,0.76)';
     ctx.fillText(name, p.x, p.y);
   }
   ctx.fillStyle = 'rgba(30,50,30,0.55)';
@@ -215,19 +280,26 @@ export function drawFullMapExtras(ctx, rect, state) {
     ctx.fillStyle = '#ffe9b0';
     ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(10,16,22,0.85)'; ctx.lineWidth = 1.5; ctx.stroke();
-    const ly = pt.y - 10;
+    const ly = (p.kind === 'peak' || p.kind === 'volcano') ? pt.y + 19 : pt.y - 10;
     ctx.strokeStyle = 'rgba(10,16,22,0.85)'; ctx.lineWidth = 3;
     ctx.strokeText(p.name, pt.x, ly);
     ctx.fillStyle = '#ffe9b0';
     ctx.fillText(p.name, pt.x, ly);
   }
-  // North arrow, top-right inside the frame.
-  const nx = rect.x + rect.w - 26, ny = rect.y + 34;
-  ctx.fillStyle = '#f6b94e';
-  ctx.beginPath(); ctx.moveTo(nx, ny - 16); ctx.lineTo(nx - 8, ny + 8); ctx.lineTo(nx + 8, ny + 8); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 13px system-ui, sans-serif';
-  ctx.fillText('N', nx, ny + 24);
+  // Nautical 8-point compass rose, top-right inside the frame.
+  const nx = rect.x + rect.w - 46, ny = rect.y + 52, r = 22;
+  ctx.strokeStyle = 'rgba(244,234,200,0.55)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.arc(nx, ny, r, 0, Math.PI * 2); ctx.stroke();
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 4, tip = i === 0 ? r * 1.1 : i % 2 ? r * 0.72 : r * 0.92;
+    ctx.fillStyle = i === 0 ? '#f0be4a' : i % 2 ? 'rgba(218,196,138,0.72)' : '#f4ead0';
+    ctx.beginPath(); ctx.moveTo(nx + Math.cos(a) * tip, ny + Math.sin(a) * tip); ctx.lineTo(nx + Math.cos(a + 0.3) * r * 0.24, ny + Math.sin(a + 0.3) * r * 0.24); ctx.lineTo(nx, ny); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = i === 0 ? '#b67824' : '#6c887e';
+    ctx.beginPath(); ctx.moveTo(nx + Math.cos(a) * tip, ny + Math.sin(a) * tip); ctx.lineTo(nx + Math.cos(a - 0.3) * r * 0.24, ny + Math.sin(a - 0.3) * r * 0.24); ctx.lineTo(nx, ny); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#f8eed0';
+  ctx.font = 'bold 12px Georgia, "Liberation Serif", serif';
+  ctx.fillText('N', nx, ny - r - 6);
   // Scale bar, bottom-left inside the frame: 1000 world metres.
   const sw = rect.w * (1000 / WORLD_W);
   const sx = rect.x + 16, sy = rect.y + rect.h - 16;
