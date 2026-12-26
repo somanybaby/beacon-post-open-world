@@ -51,9 +51,9 @@ export function buildStaticLayer(seed) {
 function bakeGrain(ctx, w, h) {
   let s = 1234567;
   const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
-  for (let i = 0; i < 90000; i++) {
+  for (let i = 0; i < 70000; i++) {
     const x = rnd() * w, y = rnd() * h;
-    ctx.fillStyle = rnd() > 0.48 ? 'rgba(255,244,205,0.055)' : 'rgba(42,48,26,0.045)';
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(30,40,20,0.05)' : 'rgba(255,250,230,0.05)';
     ctx.fillRect(x, y, 1.6, 1.6);
   }
 }
@@ -63,8 +63,8 @@ function bakeGrain(ctx, w, h) {
 // island size so it costs nothing per frame.
 function bakeWarmLight(ctx, w, h) {
   const g = ctx.createLinearGradient(0, 0, w * 0.55, h * 0.55);
-  g.addColorStop(0, 'rgba(255,204,112,0.095)');
-  g.addColorStop(0.55, 'rgba(255,204,112,0.025)');
+  g.addColorStop(0, 'rgba(255,190,90,0.10)');
+  g.addColorStop(0.55, 'rgba(255,190,90,0.03)');
   g.addColorStop(1, 'rgba(255,190,90,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);

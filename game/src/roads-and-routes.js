@@ -54,66 +54,62 @@ export function nearestRoadPoint(x, y) {
   return best;
 }
 
-function buildCurvedRoad(line, roadIndex) {
-  const out = [], n = line.length;
-  const pins = [[1790, 3150], [5550, 2935], [4350, 3250]];
-  const nearPin = (x, y) => Math.min(1, ...pins.map(([px, py]) => Math.max(0, (Math.hypot(x - px, y - py) - 45) / 175)));
-  for (let i = 0; i + 1 < n; i++) {
-    const p0 = line[Math.max(0, i - 1)], p1 = line[i], p2 = line[i + 1], p3 = line[Math.min(n - 1, i + 2)];
-    const segLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
-    const steps = Math.max(10, Math.ceil(segLen / 55));
-    const nx = -(p2[1] - p1[1]) / segLen, ny = (p2[0] - p1[0]) / segLen;
-    const amp = segLen > 380 ? Math.min(24, segLen * 0.028) * (((roadIndex * 7 + i * 3) % 2 === 0) ? 1 : -1) : 0;
-    const freq = segLen > 850 ? 2 : 1;
-    for (let s = 0; s < steps; s++) {
-      const t = s / steps, t2 = t * t, t3 = t2 * t;
-      let x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
-      let y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
-      if (amp) { const w = Math.sin(t * Math.PI * freq) * Math.sin(t * Math.PI) * amp * nearPin(x, y); x += nx * w; y += ny * w; }
-      out.push([x, y]);
-    }
+function traceRoad(ctx, cam, line, off) {
+  const n = line.length;
+  const seg = (i) => {
+    const dx = line[i + 1][0] - line[i][0], dy = line[i + 1][1] - line[i][1];
+    const len = Math.hypot(dx, dy) || 1;
+    return { ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len, len };
+  };
+  const s0 = seg(0), p0 = cam.toScreen(line[0][0] + s0.nx * off, line[0][1] + s0.ny * off);
+  ctx.moveTo(p0.x, p0.y);
+  for (let i = 1; i + 1 < n; i++) {
+    const a = seg(i - 1), b = seg(i), [vx, vy] = line[i];
+    const r1 = Math.min(95, 0.35 * a.len), r2 = Math.min(95, 0.35 * b.len);
+    const d = Math.max(0.5, 1 + a.nx * b.nx + a.ny * b.ny);
+    const pa = cam.toScreen(vx - a.ux * r1 + a.nx * off, vy - a.uy * r1 + a.ny * off);
+    const pc = cam.toScreen(vx + (a.nx + b.nx) / d * off, vy + (a.ny + b.ny) / d * off);
+    const pb = cam.toScreen(vx + b.ux * r2 + b.nx * off, vy + b.uy * r2 + b.ny * off);
+    ctx.lineTo(pa.x, pa.y); ctx.quadraticCurveTo(pc.x, pc.y, pb.x, pb.y);
   }
-  out.push(line[n - 1]);
-  return out;
-}
-
-export const CURVED_ROADS = ROADS.map((line, idx) => buildCurvedRoad(line, idx));
-
-export function distanceToCurvedRoad(x, y) {
-  let best = Infinity;
-  for (const line of CURVED_ROADS) {
-    for (let i = 0; i + 1 < line.length; i++) best = Math.min(best, distanceToSegment(x, y, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]));
-  }
-  return best;
+  const sl = seg(n - 2), pn = cam.toScreen(line[n - 1][0] + sl.nx * off, line[n - 1][1] + sl.ny * off);
+  ctx.lineTo(pn.x, pn.y);
 }
 
 export function drawRoads(ctx, cam) {
   ctx.save();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#cc844c';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const z = cam.zoom;
-  const traceRoads = () => {
+  const passes = [
+    { w: 78, c: 'rgba(142,88,46,0.30)' },
+    { w: 62, c: 'rgba(62,42,24,0.68)' },
+    { w: 57, c: '#9a5f36' },
+    { w: 46, c: '#cc844c' },
+  ];
+  for (const pass of passes) {
+    ctx.strokeStyle = pass.c;
+    ctx.lineWidth = pass.w * z;
     ctx.beginPath();
-    for (const line of CURVED_ROADS) {
-      line.forEach((p, i) => {
-        const s = cam.toScreen(p[0], p[1]);
-        if (i === 0) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y);
-      });
-    }
+    for (const line of ROADS) traceRoad(ctx, cam, line, 0);
     ctx.stroke();
-  };
-  ctx.strokeStyle = 'rgba(116,96,46,0.22)'; ctx.lineWidth = 30 * z; traceRoads();
-  ctx.save(); ctx.translate(1.8 * z, 1.8 * z);
-  ctx.strokeStyle = 'rgba(26,48,28,0.24)'; ctx.lineWidth = 24 * z; traceRoads();
-  ctx.restore();
-  ctx.strokeStyle = '#634c29'; ctx.lineWidth = 23.2 * z; traceRoads();
-  ctx.strokeStyle = '#d79058'; ctx.lineWidth = 19.6 * z; traceRoads();
-  ctx.save(); ctx.translate(-2.4 * z, -1.8 * z);
-  ctx.strokeStyle = 'rgba(248,210,152,0.36)'; ctx.lineWidth = 6.2 * z; traceRoads();
-  ctx.restore();
-  ctx.save(); ctx.translate(2.6 * z, 2.0 * z);
-  ctx.strokeStyle = 'rgba(158,92,46,0.32)'; ctx.lineWidth = 4.4 * z; traceRoads();
-  ctx.restore();
+  }
+  ctx.strokeStyle = 'rgba(116,74,38,0.52)';
+  ctx.lineWidth = 3.0 * z;
+  for (const off of [-11, 11]) {
+    ctx.beginPath();
+    for (const line of ROADS) traceRoad(ctx, cam, line, off);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,240,205,0.42)';
+  ctx.lineWidth = 2.4 * z;
+  ctx.setLineDash([16 * z, 30 * z]);
+  ctx.beginPath();
+  for (const line of ROADS) traceRoad(ctx, cam, line, 0);
+  ctx.stroke();
+  ctx.setLineDash([]);
   ctx.restore();
 }
 
@@ -125,7 +121,7 @@ export function drawRoadDressing(ctx, cam) {
   const view = cam.viewRect();
   const z = cam.zoom;
   ctx.textAlign = 'center';
-  CURVED_ROADS.forEach((line, ri) => {
+  ROADS.forEach((line, ri) => {
     let carry = (ri * 170) % 430;
     let step = ri;
     for (let i = 0; i + 1 < line.length; i++) {
@@ -136,9 +132,8 @@ export function drawRoadDressing(ctx, cam) {
       for (let d = 430 - carry; d < len; d += 430) {
         step++;
         const side = step % 2 ? 1 : -1;
-        const px = ax + ux * d - uy * 27 * side;
-        const py = ay + uy * d + ux * 27 * side;
-        if (Math.hypot(px - 4350, py - 3250) < 540) continue;
+        const px = ax + ux * d - uy * 54 * side;
+        const py = ay + uy * d + ux * 54 * side;
         if (px < view.x - 90 || px > view.x + view.w + 90 || py < view.y - 120 || py > view.y + view.h + 60) continue;
         const s = cam.toScreen(px, py);
         ctx.fillStyle = 'rgba(20,30,16,0.25)';
@@ -157,10 +152,10 @@ export function drawRoadDressing(ctx, cam) {
           ctx.fillStyle = '#ffe9a0';
           ctx.beginPath(); ctx.arc(s.x, s.y - 45 * z, 5.5 * z, 0, Math.PI * 2); ctx.fill();
         } else {
-          // A pair of edge stones in the cool slate rock palette.
-          ctx.fillStyle = '#467065';
+          // A pair of edge stones, one weathered lighter.
+          ctx.fillStyle = '#8d8578';
           ctx.beginPath(); ctx.ellipse(s.x - 6 * z, s.y - 3 * z, 7 * z, 5 * z, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#92b097';
+          ctx.fillStyle = '#a39a8a';
           ctx.beginPath(); ctx.ellipse(s.x + 6 * z, s.y - 2 * z, 5.5 * z, 4 * z, 0, 0, Math.PI * 2); ctx.fill();
         }
       }

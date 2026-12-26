@@ -10,19 +10,20 @@ import { currentTarget, compassTo, questSummary } from './quests-beacons.js';
 // build read as debug overlays. Every HUD surface goes through here so
 // they all share one finished look.
 export function panel(ctx, x, y, w, h, alpha) {
+  ctx.textAlign = 'left'; ctx.fillStyle = '#2e3a34';
   // Parchment plate with an ink-brown rule: the chart skin's chrome.
   const a = alpha === undefined ? 0.94 : Math.max(alpha, 0.9);
-  ctx.fillStyle = 'rgba(8,30,24,0.18)'; ctx.beginPath(); ctx.roundRect(x + 2, y + 3, w, h, 10); ctx.fill();
-  const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, 'rgba(248,240,216,' + a + ')'); g.addColorStop(1, 'rgba(235,221,186,' + a + ')');
-  ctx.fillStyle = g;
+  ctx.fillStyle = 'rgba(18,28,22,0.18)';
+  ctx.beginPath(); ctx.roundRect(x, y + 2, w, h, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(243,232,208,' + a + ')';
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 10);
   ctx.fill();
   ctx.strokeStyle = 'rgba(96,68,30,0.9)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
-  if (h > 28 && w > 40) { ctx.strokeStyle = 'rgba(156,118,58,0.34)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.roundRect(x + 3.5, y + 3.5, w - 7, h - 7, 7); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(154,116,58,0.32)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(x + 3, y + 3, w - 6, h - 6, 7); ctx.stroke();
 }
 
 export function drawHud(ctx, state, now) {
@@ -37,8 +38,8 @@ export function drawHud(ctx, state, now) {
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, w, state.view.h);
   panel(ctx, 14, 12, 560, 96);
-  ctx.fillStyle = '#7c4f14';
-  ctx.font = 'bold 21px Georgia, "Liberation Serif", serif';
+  ctx.fillStyle = '#8a5a18';
+  ctx.font = 'bold 21px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('BEACON POST — relight the 5 beacons', 28, 40);
   ctx.fillStyle = '#2e3a34';
@@ -59,32 +60,39 @@ export function drawHud(ctx, state, now) {
 }
 
 function drawCompass(ctx, state, target) {
+  ctx.textAlign = 'left'; ctx.fillStyle = '#2e3a34';
   const cx = 616, cy = 60;
+  ctx.save(); ctx.lineJoin = 'round';
+  ctx.fillStyle = 'rgba(18,28,22,0.18)'; ctx.beginPath(); ctx.arc(cx, cy + 2, 34, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(243,232,208,0.92)';
   ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = 'rgba(122,90,42,0.85)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.strokeStyle = 'rgba(156,118,58,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(154,116,58,0.38)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, 29, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(96,68,30,0.65)'; ctx.lineWidth = 1.3; ctx.beginPath();
+  for (const a of [0, Math.PI / 2, Math.PI]) { ctx.moveTo(cx + Math.cos(a) * 26, cy + Math.sin(a) * 26); ctx.lineTo(cx + Math.cos(a) * 31, cy + Math.sin(a) * 31); }
+  ctx.stroke();
   ctx.fillStyle = '#2e3a34';
-  ctx.font = 'bold 12px Georgia, "Liberation Serif", serif'; ctx.textAlign = 'center';
-  ctx.fillText('N', cx, cy - 19);
+  ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('N', cx, cy - 20);
   if (target) {
-    const c = compassTo(state.player, target), cos = Math.cos(c.angle), sin = Math.sin(c.angle);
+    const c = compassTo(state.player, target), ca = Math.cos(c.angle), sa = Math.sin(c.angle), sx = -sa * 5.5, sy = ca * 5.5;
     ctx.fillStyle = '#c84a32';
-    ctx.beginPath(); ctx.moveTo(cx + cos * 23, cy + sin * 23); ctx.lineTo(cx - sin * 5.2, cy + cos * 5.2); ctx.lineTo(cx + sin * 5.2, cy - cos * 5.2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#244642';
-    ctx.beginPath(); ctx.moveTo(cx - cos * 15, cy - sin * 15); ctx.lineTo(cx - sin * 4.5, cy + cos * 4.5); ctx.lineTo(cx + sin * 4.5, cy - cos * 4.5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#e8ba46'; ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + ca * 23, cy + sa * 23); ctx.lineTo(cx + sx, cy + sy); ctx.lineTo(cx - sx, cy - sy); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3b4a52';
+    ctx.beginPath(); ctx.moveTo(cx - ca * 16, cy - sa * 16); ctx.lineTo(cx + sx, cy + sy); ctx.lineTo(cx - sx, cy - sy); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#2e2a22'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(cx + ca * 23, cy + sa * 23); ctx.lineTo(cx + sx, cy + sy); ctx.lineTo(cx - ca * 16, cy - sa * 16); ctx.lineTo(cx - sx, cy - sy); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = '#e8b13a'; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
+  ctx.restore();
 }
 
 function drawHint(ctx, state) {
-  // The bar runs flush to the bottom edge: a floating bar with world
-  // leaking underneath it read as a rendering bug in every screenshot.
-  // The panel is full height and its bottom corners are squared off
-  // with a matching strip, so nothing peeks out below it.
-  panel(ctx, 14, state.view.h - 46, state.view.w - 28, 46);
-  ctx.fillStyle = 'rgba(243,232,208,0.92)';
-  ctx.fillRect(14, state.view.h - 10, state.view.w - 28, 10);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#2e3a34';
+  const y = state.view.h - 46, w = state.view.w - 28;
+  ctx.fillStyle = 'rgba(243,232,208,0.94)'; ctx.beginPath(); ctx.roundRect(14, y, w, 46, [10, 10, 0, 0]); ctx.fill();
+  ctx.strokeStyle = 'rgba(96,68,30,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(154,116,58,0.32)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(17, y + 3, w - 6, 43, [7, 7, 0, 0]); ctx.stroke();
   ctx.fillStyle = '#2e3a34';
   ctx.font = '15px system-ui, sans-serif';
   ctx.textAlign = 'left';
@@ -96,9 +104,11 @@ function drawHint(ctx, state) {
 }
 
 function drawToast(ctx, state, w) {
+  ctx.textAlign = 'left'; ctx.fillStyle = '#2e3a34';
   const text = state.quest.message;
-  ctx.font = 'bold 23px Georgia, "Liberation Serif", serif';
+  ctx.font = 'bold 24px system-ui, sans-serif';
   const tw = ctx.measureText(text).width + 84;
+  ctx.fillStyle = 'rgba(18,28,22,0.18)'; ctx.beginPath(); ctx.roundRect(w / 2 - tw / 2, 124, tw, 46, 10); ctx.fill();
   ctx.fillStyle = 'rgba(243,232,208,0.96)';
   ctx.beginPath();
   ctx.roundRect(w / 2 - tw / 2, 122, tw, 46, 10);
@@ -113,13 +123,11 @@ function drawToast(ctx, state, w) {
   glow.addColorStop(1, 'rgba(255,240,170,0)');
   ctx.fillStyle = glow;
   ctx.beginPath(); ctx.arc(mx, my, 17, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#f5b921';
-  ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#8a5a18';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
+  ctx.fillStyle = '#ffe95e'; ctx.strokeStyle = '#2e2a22'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2e2a22'; ctx.beginPath(); ctx.moveTo(mx - 5, my - 6.5); ctx.lineTo(mx, my - 11.5); ctx.lineTo(mx + 5, my - 6.5); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#c94f38';
-  ctx.fillRect(mx - 5, my + 8, 10, 6);
+  ctx.fillRect(mx - 5, my + 8, 10, 6); ctx.strokeRect(mx - 5, my + 8, 10, 6);
   ctx.fillStyle = '#2e3a34';
   ctx.textAlign = 'center';
   ctx.fillText(text, w / 2 + 18, 153);

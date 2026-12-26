@@ -34,6 +34,8 @@ export function nearCache(player, state, range) {
 }
 
 export function drawCache(ctx, cam, cache, found, time) {
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#9c6b30';
   if (found) return;
   const s = cam.toScreen(cache.x, cache.y);
   const z = cam.zoom;
@@ -46,6 +48,14 @@ export function drawCache(ctx, cam, cache, found, time) {
   ctx.fillRect(s.x - 15 * z, s.y - 20 * z, 30 * z, 20 * z);
   ctx.fillStyle = '#c9973f';
   ctx.fillRect(s.x - 15 * z, s.y - 20 * z, 30 * z, 6 * z);
+  ctx.fillStyle = '#4a443c';
+  ctx.fillRect(s.x - 10.5 * z, s.y - 20 * z, 3 * z, 20 * z);
+  ctx.fillRect(s.x + 7.5 * z, s.y - 20 * z, 3 * z, 20 * z);
+  ctx.strokeStyle = '#2e2214';
+  ctx.lineWidth = Math.max(1, 1.5 * z);
+  ctx.strokeRect(s.x - 15 * z, s.y - 20 * z, 30 * z, 20 * z);
+  ctx.beginPath(); ctx.moveTo(s.x - 15 * z, s.y - 14 * z); ctx.lineTo(s.x + 15 * z, s.y - 14 * z); ctx.stroke();
   ctx.fillStyle = '#ffe95e';
   ctx.fillRect(s.x - 3 * z, s.y - 15 * z, 6 * z, 9 * z);
+  ctx.strokeRect(s.x - 3 * z, s.y - 15 * z, 6 * z, 9 * z);
 }
